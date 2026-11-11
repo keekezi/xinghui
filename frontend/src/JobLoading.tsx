@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CheckCircle2, CircleAlert } from 'lucide-react';
+import { uiText } from './i18n';
 import type { JobStatus } from './types';
-import { elapsedSeconds, formatElapsed, jobProgressState } from './jobProgress';
+import { elapsedSeconds, estimatedProgress, formatElapsed, jobProgressState, observeJobProgress, type ProgressAnchor } from './jobProgress';
 import './job-loading.css';
 
 // Motion Prompt #015 and kit-motion · MIT © 2026 Shohei Ohtaki.
@@ -29,36 +30,46 @@ function WaitingParticles() {
 }
 // #070 uses the original 1.35π arc / 1.3 turns per second; deliberately indeterminate.
 export function ProgressRing() { return <svg className="progress-ring" viewBox="0 0 36 36" aria-hidden="true"><circle className="ring-track" cx="18" cy="18" r="15" /><circle cx="18" cy="18" r="15" /></svg>; }
-export function JobLoading({ status, progress = 0, compact = false, createdAt }: { status: JobStatus; progress?: number; compact?: boolean; createdAt?: string | null }) {
+export function JobLoading({ jobId, status, progress = 0, compact = false, createdAt }: { jobId: string; status: JobStatus; progress?: number; compact?: boolean; createdAt?: string | null }) {
   const state = jobProgressState(status, progress);
   const [now, setNow] = useState(Date.now);
+  const [anchor, setAnchor] = useState<ProgressAnchor>();
+  useLayoutEffect(() => {
+    const timestamp = Date.now();
+    const current = jobProgressState(status, progress);
+    setAnchor(current.active ? observeJobProgress(jobId, current, timestamp) : undefined);
+    setNow(timestamp);
+  }, [jobId, status, progress]);
   const elapsed = elapsedSeconds(createdAt, now);
   useEffect(() => {
-    if (!state.active || elapsedSeconds(createdAt, Date.now()) === null) return;
+    if (!state.active) return;
     let interval: ReturnType<typeof setInterval> | undefined;
     const update = () => setNow(Date.now());
     const visibility = () => {
       if (interval !== undefined) clearInterval(interval);
       interval = undefined;
-      if (!document.hidden) { update(); interval = setInterval(update, 1000); }
+      if (!document.hidden) { update(); interval = setInterval(update, 250); }
     };
     document.addEventListener('visibilitychange', visibility);
     visibility();
     return () => { if (interval !== undefined) clearInterval(interval); document.removeEventListener('visibilitychange', visibility); };
-  }, [state.active, createdAt]);
-  const percent = state.value;
-  const progressText = '阶段进度 ' + percent + '%';
-  const bar = percent !== null && <span className="job-progress-track" role="progressbar" aria-label="图片处理阶段进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={progressText + '，' + state.label}><i style={{width: percent + '%'}} /></span>;
+  }, [state.active, jobId]);
+  const estimating = status === 'processing';
+  const fill = estimating && anchor ? estimatedProgress(anchor, now) : state.value;
+  const percent = fill === null ? null : Math.floor(fill);
+  const caption = uiText(estimating ? '预计进度' : '阶段进度');
+  const progressText = caption + ' ' + percent + '%';
+  const bar = percent !== null && <span className="job-progress-track" role="progressbar" aria-label="图片处理阶段进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={progressText + '，' + uiText(state.label)}><i style={{width: fill + '%'}} /></span>;
   const waitingTime = state.active && elapsed !== null ? <small className="job-progress-elapsed" aria-live="off">已等待 {formatElapsed(elapsed)}</small> : null;
   if (compact) return <span className={'generating-mini job-progress-compact' + (status === 'succeeded' ? ' is-finished' : '')}>
-    <span className="job-progress-compact-heading">{state.active && <ProgressRing />}<span>{state.label}</span>{percent !== null && <b title="按任务处理阶段更新">{percent}%</b>}</span>
+    <span className="job-progress-compact-heading">{state.active && <ProgressRing />}<span>{uiText(state.label)}</span>{percent !== null && <b title={caption}>{estimating && <span>约 </span>}{percent}%</b>}</span>
     {bar}{waitingTime}
   </span>;
   return <div className={'generating-state job-progress-state' + (status === 'succeeded' ? ' is-finished' : '')} aria-busy={state.active}>
     {state.active && <WaitingParticles />}{state.active ? <ProgressRing /> : status === 'succeeded' ? <CheckCircle2 className="job-progress-complete-icon" aria-hidden="true" /> : <CircleAlert className="job-progress-neutral-icon" aria-hidden="true" />}
-    <strong className="job-progress-heading" role="status" aria-live="polite">{state.label}</strong>
-    {percent !== null && <div className="job-progress-block"><div className="job-progress-caption"><span title="按准备、生成、保存等处理阶段更新，不代表逐像素完成比例">阶段进度</span><b className="job-progress-value">{percent}%</b></div>{bar}<ol className="job-progress-stages" aria-label="处理阶段">{['准备','生成','保存','完成'].map((label,index)=><li key={label} className={index===state.stage?'is-current':index<state.stage?'is-done':''} aria-current={index===state.stage?'step':undefined}>{label}</li>)}</ol></div>}
-    <p className="job-progress-description">{state.description}</p>
+    <strong className="job-progress-heading" role="status" aria-live="polite">{uiText(state.label)}</strong>
+    {percent !== null && <div className="job-progress-block"><div className="job-progress-caption"><span>{caption}</span><b className="job-progress-value">{percent}%</b></div>{bar}<ol className="job-progress-stages" aria-label="处理阶段">{['准备','生成','保存','完成'].map((label,index)=><li key={label} className={index===state.stage?'is-current':index<state.stage?'is-done':''} aria-current={index===state.stage?'step':undefined}>{uiText(label)}</li>)}</ol></div>}
+    <p className="job-progress-description">{uiText(state.description)}</p>
     {state.active && <div className="job-progress-footer">{waitingTime}<span>可以离开此页，任务会在后台继续。</span></div>}
   </div>;
 }

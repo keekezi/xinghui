@@ -107,6 +107,29 @@ class ApiContractTests(TestCase):
         r=self.post("/api/jobs",self.payload(asset_ids=[str(self.asset.pk),str(a2.pk)]))
         self.assertEqual(r.status_code,400)
         self.assertEqual(r.json()["error"]["code"],"sample_required")
+    def test_direct_batch_quotes_and_reserves_every_asset_once(self):
+        second = save_upload(image_upload("second.jpg"), self.project, self.a)
+        ids = [str(self.asset.pk), str(second.pk)]
+        payload = self.payload(asset_ids=ids, batch_mode="direct", max_credits=10)
+        quote = self.post("/api/jobs/quote", payload).json()
+        self.assertFalse(quote["sample_required"])
+        self.assertEqual((quote["count"], quote["total_credits"], quote["reused_count"]), (2, 10, 0))
+        self.assertEqual(self.post("/api/jobs", {**payload, "max_credits": 5}).json()["error"]["code"], "budget_exceeded")
+        self.assertFalse(Job.objects.exists())
+        result = self.post("/api/jobs", payload).json()
+        self.assertCountEqual([job["asset_id"] for job in result["jobs"]], ids)
+        self.assertEqual(self.post("/api/jobs", payload).json()["batch_id"], result["batch_id"])
+        self.assertEqual(Job.objects.count(), 2)
+        wallet = Wallet.objects.get(tenant=self.ta)
+        self.assertEqual((wallet.available, wallet.reserved), (90, 10))
+        del payload["batch_mode"]
+        self.assertEqual(self.post("/api/jobs", payload).status_code, 409)
+
+    def test_rejects_ambiguous_batch_modes(self):
+        for fields in ({"batch_mode": "unexpected"}, {"batch_mode": "direct", "sample_job_id": str(uuid.uuid4())}):
+            for endpoint in ("/api/jobs/quote", "/api/jobs"):
+                with self.subTest(fields=fields, endpoint=endpoint):
+                    self.assertEqual(self.post(endpoint, self.payload(**fields)).json()["error"]["code"], "invalid_batch_mode")
     def test_locked_background_requires_region(self):
         r=self.post("/api/jobs/quote",self.payload(options={"background_mode":"locked"}))
         self.assertEqual(r.status_code,400)

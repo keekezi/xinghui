@@ -91,3 +91,25 @@ class DeliveryTests(TransactionTestCase):
         self.assertEqual(snapshot["asset"]["id"], str(self.job.asset_id))
         self.assertEqual(snapshot["versions"][0]["id"], str(self.job.pk))
         self.assertEqual([r["note"] for r in snapshot["reviews"]], ["已核对", "检查边缘"])
+
+    def test_continue_review_stays_in_project_and_skips_unavailable_results(self):
+        first = self.job
+        other = Project.objects.create(name="另一项目", tenant=first.tenant, created_by=first.created_by)
+        for index, (project, status, output) in enumerate([
+            (other, "succeeded", first.output.name),
+            (first.project, "queued", ""),
+            (first.project, "succeeded", ""),
+            (first.project, "succeeded", first.output.name),
+        ]):
+            asset = Asset.objects.create(tenant=first.tenant, project=project,
+                uploaded_by=first.created_by, filename=f"{index}.png", byte_size=10, width=100, height=100)
+            candidate = Job.objects.create(tenant=first.tenant, project=project, asset=asset,
+                created_by=first.created_by, idempotency_key=f"continue-{index}", credits=0,
+                status=status, review_status="pending", output=output)
+        def approve(job):
+            response = self.client.post(f"/api/jobs/{job.pk}/review",
+                {"status":"approved", "continue_review":True}, content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+            return response.json()["next_review_id"]
+        self.assertEqual(approve(first), str(candidate.pk))
+        self.assertIsNone(approve(candidate))

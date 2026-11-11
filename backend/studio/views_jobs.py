@@ -41,6 +41,10 @@ def validated_request(request,data):
             if width*r["width"]<64 or height*r["height"]<64: raise ApiError("region_small","修饰区域至少需要64×64像素")
     return tenant,assets,project,template,recipe,parent
 def batch_assets(data,tenant,assets,project,recipe,required=False):
+    if "batch_mode" in data:
+        if data["batch_mode"] != "direct" or data.get("sample_job_id"):
+            raise ApiError("invalid_batch_mode","直接批量与样片复用需分别提交")
+        return assets, None
     sample=None
     if data.get("sample_job_id"):
         sample=Job.objects.get(pk=data["sample_job_id"],tenant=tenant,project=project,status="succeeded",review_status="approved",deleted_at=None,asset__deleted_at=None)
@@ -57,7 +61,7 @@ def job_quote(request):
     data=body(request);tenant,assets,project,template,recipe,parent=validated_request(request,data)
     original_count=len(assets)
     assets,sample=batch_assets(data,tenant,assets,project,recipe)
-    return {"per_image_credits":recipe["credits"],"total_credits":recipe["credits"]*len(assets),"count":len(assets),"reused_count":original_count-len(assets),"available":ensure_wallet(tenant).available,"sample_required":original_count>1 and sample is None,"recipe_summary":public_recipe(recipe),"model_ready":bool(settings.IMAGE_API_KEY)}
+    return {"per_image_credits":recipe["credits"],"total_credits":recipe["credits"]*len(assets),"count":len(assets),"reused_count":original_count-len(assets),"available":ensure_wallet(tenant).available,"sample_required":original_count>1 and sample is None and data.get("batch_mode")!="direct","recipe_summary":public_recipe(recipe),"model_ready":bool(settings.IMAGE_API_KEY)}
 @api(["GET","POST"],roles=PHOTO_ROLES)
 def jobs(request):
     tenant=request.tenant
@@ -77,7 +81,11 @@ def jobs(request):
     data=body(request)
     key=text(data.get("idempotency_key"),"提交标识",120,True)
     if len(key)<8: raise ApiError("invalid_key","提交标识无效")
-    request_hash=canonical_hash({k:data.get(k) for k in ("asset_ids","project_id","template_id","custom_prompt","options","sample_job_id","parent_job_id","max_credits")})
+    request_fields = {k:data.get(k) for k in ("asset_ids","project_id","template_id","custom_prompt","options","sample_job_id","parent_job_id","max_credits")}
+    # Preserve the fingerprints saved by clients before direct batches were supported.
+    if "batch_mode" in data:
+        request_fields["batch_mode"] = data["batch_mode"]
+    request_hash=canonical_hash(request_fields)
     prefix=canonical_hash({"tenant":str(tenant.pk),"key":key})
     existing=list(Job.objects.select_related("asset","tenant").filter(tenant=tenant,idempotency_key__startswith=prefix+":"))
     if existing:
@@ -158,7 +166,18 @@ def job_review(request,pk):
     j.review_status=state;j.review_note=text(data.get("note"),"审片说明",1000);j.save(update_fields=["review_status","review_note"])
     if state!="approved": Project.objects.filter(pk=j.project_id).exclude(status="active").update(status="active")
     audit(request,"job.review",j,request.tenant,{"status":state,"note":j.review_note})
-    return {"job":job_data(j)}
+    result = {"job": job_data(j)}
+    if state == "approved" and data.get("continue_review") is True:
+        pending = Job.objects.filter(
+            live_media("asset__"), tenant=j.tenant_id, project=j.project_id,
+            status="succeeded", review_status="pending", deleted_at=None,
+            asset__deleted_at=None,
+        ).exclude(output="").order_by("created_at", "pk")
+        next_id = pending.filter(batch_id=j.batch_id).values_list("pk", flat=True).first() if j.batch_id else None
+        if next_id is None:
+            next_id = pending.values_list("pk", flat=True).first()
+        result["next_review_id"] = str(next_id) if next_id else None
+    return result
 @api(["GET"],roles=PHOTO_ROLES)
 def job_download(request,pk):
     j=Job.objects.get(pk=pk,tenant=request.tenant,status="succeeded",deleted_at=None,asset__deleted_at=None)

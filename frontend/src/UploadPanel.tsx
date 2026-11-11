@@ -5,8 +5,8 @@ import { Button } from './ui';
 import { UploadQueue } from './uploadQueue';
 
 const labels = { waiting: '等待上传', checking: '核对原片', sending: '已传', confirming: '服务器正在校验', paused: '已暂停', done: '已入库' };
-export function UploadPanel({queue, selectedName, next, canEdit}: {
-  queue: UploadQueue; selectedName?: string; next: () => void; canEdit: boolean;
+export function UploadPanel({queue, selectedCount, next, canEdit}: {
+  queue: UploadQueue; selectedCount: number; next: () => void; canEdit: boolean;
 }) {
   const rows = useSyncExternalStore(queue.subscribe, queue.snapshot);
   const picker = useRef<HTMLInputElement>(null);
@@ -36,8 +36,8 @@ export function UploadPanel({queue, selectedName, next, canEdit}: {
           {row.phase === 'done' || row.phase === 'paused' ? <X size={15}/> : <Pause size={15}/>}</button>}
       </li>;
     })}</ul>
-    <footer>{selectedName && <small>样片 · {selectedName}</small>}
-      <Button className="full" disabled={!selectedName || !canEdit} onClick={next}><FileImage size={17}/>制作样片</Button>
+    <footer>{selectedCount > 0 && <small>{selectedCount} 张已选</small>}
+      <Button className="full" disabled={!selectedCount || !canEdit} onClick={next}><FileImage size={17}/>设置修图配方</Button>
     </footer>
   </aside>;
 }

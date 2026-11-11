@@ -1,14 +1,14 @@
-/* Stage-based job progress. Width follows only confirmed backend milestones.
+/* Stage-based job progress. A bounded estimate moves within each confirmed processing stage.
    Existing Motion Prompt #070 spinner and #015 particles remain unchanged. */
 .generating-state.job-progress-state{padding:30px 22px;box-sizing:border-box;min-height:300px}
 .generating-state.job-progress-state>.progress-ring{width:42px;height:42px;margin-bottom:16px}
 .generating-state.job-progress-state>.job-progress-heading{font-size:16px;line-height:1.6;color:#4b607f}
 .job-progress-block{width:min(310px,100%);margin-top:22px}
 .job-progress-caption{display:flex;align-items:baseline;justify-content:space-between;gap:14px;color:#66758d;font-size:11px}
-.job-progress-caption>span{cursor:help}
+
 .job-progress-caption>.job-progress-value{font-size:30px;line-height:1.1;letter-spacing:-.03em;font-weight:600;color:#3b64e8;font-variant-numeric:tabular-nums}
 .job-progress-track{display:block;position:relative;height:7px;width:100%;margin-top:10px;overflow:hidden;border-radius:7px;background:#e1e7f5}
-.job-progress-track>i{display:block;height:100%;background:#3b64e8;border-radius:inherit}
+.job-progress-track>i{display:block;height:100%;transition:width 250ms linear;background:#3b64e8;border-radius:inherit}
 .job-progress-stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;list-style:none;margin:12px 0 0;padding:0;color:#92a0b6;font-size:10px;line-height:1.5;text-align:center}
 .job-progress-stages>li{display:flex;align-items:center;justify-content:center;gap:5px}
 .job-progress-stages>li:before{content:'';display:block;width:4px;height:4px;border-radius:50%;background:#cbd4e5;flex-shrink:0}
