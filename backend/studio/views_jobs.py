@@ -1,6 +1,8 @@
 from pathlib import Path
+from uuid import UUID
 from django.conf import settings
 from django.db import transaction
+from django.db.models import OuterRef, Subquery
 from django.http import FileResponse,Http404
 from django.utils import timezone
 from .models import *
@@ -154,6 +156,29 @@ def job_cancel(request,pk):
         elif j.status not in ("cancelled","failed"): raise ApiError("cannot_cancel","任务已完成，请在审片中处理")
         audit(request,"job.cancel",j,tenant,{"state":j.status})
     return {"job":job_data(j)}
+def next_review_job_id(reviewed, handled=()):
+    others = Job.objects.filter(
+        live_media("asset__"), tenant_id=reviewed.tenant_id, project_id=reviewed.project_id,
+        deleted_at=None, asset__deleted_at=None,
+    ).exclude(asset_id=reviewed.asset_id)
+    if handled:
+        others = others.exclude(asset_id__in=handled)
+    completed = others.filter(status="succeeded").exclude(output="")
+    # Keep the newest finished version per photo, including decisions already saved on it.
+    latest = completed.filter(asset_id=OuterRef("asset_id")).order_by("-created_at", "-pk")
+    pending = completed.filter(pk=Subquery(latest.values("pk")[:1]), review_status="pending")
+    pending = pending.order_by("created_at", "pk").values_list("pk", flat=True)
+    if reviewed.batch_id:
+        same_batch = pending.filter(batch_id=reviewed.batch_id).first()
+        if same_batch:
+            return same_batch
+    next_id = pending.first()
+    if next_id or not reviewed.batch_id:
+        return next_id
+    # The rest of this batch may still be rendering. Its detail view follows the real job.
+    return others.filter(batch_id=reviewed.batch_id, status__in=["queued", "processing"],
+                         cancelled_at=None).order_by("created_at", "pk").values_list("pk", flat=True).first()
+
 @api(["POST"],roles=PHOTO_ROLES)
 @transaction.atomic
 def job_review(request,pk):
@@ -167,15 +192,15 @@ def job_review(request,pk):
     if state!="approved": Project.objects.filter(pk=j.project_id).exclude(status="active").update(status="active")
     audit(request,"job.review",j,request.tenant,{"status":state,"note":j.review_note})
     result = {"job": job_data(j)}
-    if state == "approved" and data.get("continue_review") is True:
-        pending = Job.objects.filter(
-            live_media("asset__"), tenant=j.tenant_id, project=j.project_id,
-            status="succeeded", review_status="pending", deleted_at=None,
-            asset__deleted_at=None,
-        ).exclude(output="").order_by("created_at", "pk")
-        next_id = pending.filter(batch_id=j.batch_id).values_list("pk", flat=True).first() if j.batch_id else None
-        if next_id is None:
-            next_id = pending.values_list("pk", flat=True).first()
+    if state in ("approved", "rework") and data.get("continue_review") is True:
+        raw = data.get("reviewed_asset_ids", [])
+        if not isinstance(raw, list):
+            raise ApiError("invalid_review_path", "审片记录格式无效")
+        try:
+            handled = {UUID(value) for value in raw if isinstance(value, str)}
+        except ValueError:
+            raise ApiError("invalid_review_path", "审片记录中的照片编号无效")
+        next_id = next_review_job_id(j, handled)
         result["next_review_id"] = str(next_id) if next_id else None
     return result
 @api(["GET"],roles=PHOTO_ROLES)

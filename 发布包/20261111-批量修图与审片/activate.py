@@ -15,7 +15,7 @@ import zipfile
 
 base = Path("/srv/xinghui-image")
 current = base / "current"
-baseline = base / "releases/20261111-224904cabfa8"
+baseline = base / "releases" / expected_baseline
 payload = sys.stdin.buffer.read()
 digest = hashlib.sha256(payload).hexdigest()
 if digest != expected_digest:

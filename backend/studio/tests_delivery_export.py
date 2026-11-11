@@ -8,7 +8,7 @@ from django.core.files.base import ContentFile
 from django.test import TransactionTestCase
 from PIL import Image, ImageChops
 
-from .models import Asset, Job, Project, Tenant, TenantMember
+from .models import Asset, Batch, Job, Project, Tenant, TenantMember
 
 
 class DeliveryTests(TransactionTestCase):
@@ -113,3 +113,59 @@ class DeliveryTests(TransactionTestCase):
             return response.json()["next_review_id"]
         self.assertEqual(approve(first), str(candidate.pk))
         self.assertIsNone(approve(candidate))
+
+    def test_mark_rework_then_approve_different_photo_skips_older_versions(self):
+        first = self.job
+        def version(asset, key):
+            return Job.objects.create(tenant=first.tenant, project=first.project, asset=asset,
+                created_by=first.created_by, idempotency_key=key, credits=0,
+                status="succeeded", review_status="pending", output=first.output.name)
+
+        first.review_status = "pending"
+        first.save(update_fields=["review_status"])
+        current = version(first.asset, "edited-again")
+        other = Asset.objects.create(tenant=first.tenant, project=first.project, uploaded_by=first.created_by,
+            filename="另一张.png", byte_size=10, width=100, height=100)
+        previous = version(other, "second-initial")
+        latest = version(other, "second-revised")
+        for viewed, status, expected in [(current, "rework", str(latest.pk)), (latest, "approved", None)]:
+            response = self.client.post(f"/api/jobs/{viewed.pk}/review",
+                {"status":status, "continue_review":True, "note":"保留备注"}, content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["next_review_id"], expected)
+            viewed.refresh_from_db()
+            self.assertEqual((viewed.review_status, viewed.review_note), (status, "保留备注"))
+        for untouched in [first, previous]:
+            untouched.refresh_from_db()
+            self.assertEqual(untouched.review_status, "pending")
+
+        # Enter via a notification for an old version. After the second original,
+        # its unreviewed sibling must remain untouched without pulling us back.
+        current.review_status = latest.review_status = "pending"
+        for pending in (current, latest):
+            pending.save(update_fields=["review_status"])
+        for viewed, status, handled, expected in [
+            (first, "approved", [], str(latest.pk)),
+            (latest, "rework", [str(first.asset_id)], None),
+        ]:
+            response = self.client.post(f"/api/jobs/{viewed.pk}/review",
+                {"status":status, "continue_review":True, "reviewed_asset_ids":handled}, content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["next_review_id"], expected)
+        current.refresh_from_db()
+        self.assertEqual(current.review_status, "pending")
+
+    def test_rework_continues_to_rendering_photo_in_same_batch(self):
+        job = self.job
+        job.batch = Batch.objects.create(tenant=job.tenant, project=job.project,
+            created_by=job.created_by, max_credits=0)
+        job.save(update_fields=["batch"])
+        asset = Asset.objects.create(tenant=job.tenant, project=job.project, uploaded_by=job.created_by,
+            filename="下一张.png", byte_size=10, width=100, height=100)
+        next_job = Job.objects.create(tenant=job.tenant, project=job.project, asset=asset,
+            created_by=job.created_by, batch=job.batch, idempotency_key="rendering", credits=0, status="processing")
+        response = self.client.post(f"/api/jobs/{job.pk}/review",
+            {"status":"rework", "continue_review":True}, content_type="application/json")
+        self.assertEqual(response.json()["next_review_id"], str(next_job.pk))
+        next_job.refresh_from_db()
+        self.assertEqual((next_job.status, next_job.review_status), ("processing", "pending"))

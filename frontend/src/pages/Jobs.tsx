@@ -4,7 +4,7 @@ import { api, date, errorText, go, number, uid } from '../api';
 import { usePolling, useResource, useStudio } from '../store';
 import { Button, Empty, JobBadge, Loading, Modal, Notice, PageHeading, ReviewBadge, Stat, categoryNames } from '../ui';
 import { JobLoading } from '../JobLoading';
-import { ImageReviewViewer } from '../ImageReviewViewer';
+import { ReviewPhotoTransition } from '../ReviewPhotoTransition';
 import { Pagination } from '../motion';
 import { DeliveryExport } from '../DeliveryExport';
 import { LocalRetouch } from '../LocalRetouch';
@@ -43,10 +43,12 @@ const reviewNames: Record<ReviewStatus, string> = { pending: '待审片', approv
 
 export function JobReviewDialog({ job: initialJob, onClose, onSaved }: { job: Job; onClose: () => void; onSaved: () => Promise<void> }) {
   const { data, notify, canReview, canEdit } = useStudio();
-  const portraitControls = data.catalog.categories.find(c => c.key === initialJob.category)?.portrait_controls !== false;
   const [viewId, setViewId] = useState(initialJob.id);
   const resource = useResource<Detail>(`/jobs/${viewId}?history=1`, { job: initialJob });
   const job = resource.data.job;
+  const portraitControls = data.catalog.categories.find(c => c.key === job.category)?.portrait_controls !== false;
+  const handledAssets = useRef(new Set<string>());
+  const [transitionTo, setTransitionTo] = useState<string | null>(null);
   usePolling(resource.reload, ['queued', 'processing', 'unknown'].includes(job.status), 3500);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(initialJob.review_note || '');
@@ -54,17 +56,33 @@ export function JobReviewDialog({ job: initialJob, onClose, onSaved }: { job: Jo
   useEffect(() => { setNote(job.review_note || ''); setShowPrompt(false); }, [job.id]);
   const [rework, setRework] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
+  const [reviewError, setReviewError] = useState('');
   async function review(status: ReviewStatus) {
+    if (busy || transitionTo) return;
     setBusy(true);
+    setReviewError('');
+    const advance = status === 'approved' || status === 'rework';
     try {
       const result = await api<{ next_review_id?: string | null }>(`/jobs/${job.id}/review`, 'POST', {
-        status, note, continue_review: status === 'approved',
+        status, note, continue_review: advance, reviewed_asset_ids: [...handledAssets.current],
       });
-      if (status === 'approved') {
-        notify('已审片通过，可用于样片确认和交付。');
+      if (advance) {
+        handledAssets.current.add(job.asset_id);
         if (result.next_review_id) {
-          setViewId(result.next_review_id);
+          notify(status === 'approved' ? '已通过，正在打开下一张照片。' : '已标记需返工，正在打开下一张照片。');
+          try {
+            const next = await api<Detail>(`/jobs/${result.next_review_id}?history=1`, 'GET', undefined, AbortSignal.timeout(12000));
+            if (next.job.asset_id === job.asset_id) throw new Error('duplicate');
+            setTransitionTo(next.job.status === 'succeeded' && next.job.output_url ? next.job.id : null);
+            resource.setData(next);
+            setViewId(next.job.id);
+          } catch {
+            notify('审片意见已保存，下一张未能载入，已返回项目工作台。', 'error');
+            onClose();
+            go('/app/workspace?project=' + encodeURIComponent(job.project_id));
+          }
         } else {
+          notify(status === 'approved' ? '已通过，已返回项目工作台。' : '已标记需返工，已返回项目工作台。');
           onClose();
           go('/app/workspace?project=' + encodeURIComponent(job.project_id));
         }
@@ -72,15 +90,15 @@ export function JobReviewDialog({ job: initialJob, onClose, onSaved }: { job: Jo
         await resource.reload();
         notify('审片意见已保存。');
       }
-      await onSaved();
+      void onSaved().catch(e => notify(errorText(e), 'error'));
     } catch (e) {
-      notify(errorText(e), 'error');
+      setReviewError(errorText(e));
     } finally {
       setBusy(false);
     }
   }
   if (job.id !== viewId) return <Modal title="载入所选版本" onClose={onClose}>{resource.error ? <Notice kind="error">{resource.error}</Notice> : <Loading />}</Modal>;
-  return <><Modal title={job.filename} onClose={() => !busy && onClose()} wide footer={<><div className="review-footer-meta"><JobBadge status={job.status} fallback={job.cloud_quality?.fallback} />{job.status === 'succeeded' && <ReviewBadge status={job.review_status} />}</div><div className="row-actions">{canEdit && job.status === 'succeeded' && resource.data.asset && <Button variant="secondary" onClick={() => setLocal(true)}>{job.review_status === 'approved' ? '基于此版本局部精修' : '从原片局部精修'}</Button>}{canEdit && job.status === 'succeeded' && <Button variant="secondary" onClick={() => setRework(true)}><RotateCcw size={15} />生成返工版本</Button>}{job.status === 'succeeded' && job.output_url && <a className="btn btn-secondary" href={`/api/jobs/${job.id}/download`} download><Download size={15} />{job.cloud_quality?.fallback ? '下载回退底图' : '下载候选'}</a>}</div></>}><div className="review-layout"><section>{job.status === 'succeeded' && job.output_url ? <ImageReviewViewer key={job.id} original={job.original_url} output={job.output_url} name={job.filename} originalLabel={job.asset_original_url && job.original_url !== job.asset_original_url ? '处理基底' : '原片'} /> : <div className="pending-preview">{job.original_url && <img src={job.original_url} alt={`${job.filename} 处理基底`} />}{['queued','processing'].includes(job.status) ? <JobLoading jobId={job.id} status={job.status} progress={job.progress} createdAt={job.created_at} /> : <div><JobBadge status={job.status} /><p>{job.status === 'unknown' ? '请求结果正在核实，请勿重复生成同一任务。' : job.status === 'failed' ? job.error_message || '本次未生成可用结果，请查看失败原因。' : '任务已取消。'}</p></div>}</div>}</section><aside className="review-sidebar"><p className="eyebrow">修图记录</p><p className="model-record">{job.model_statement || MODEL_STATEMENT}</p>{job.face_check?.reason && <Notice>{job.face_check.reason} {job.face_check.original_faces} → {job.face_check.result_faces}</Notice>}{job.cloud_quality?.fallback && <Notice kind="error">{job.error_message}</Notice>}<h3>{job.style_name}</h3>{!!resource.data.versions?.length && <label className="compact-label">同一原片的版本（最近 100 个）<select value={viewId} disabled={busy} onChange={e => setViewId(e.target.value)}>{resource.data.versions.map(v => <option key={v.id} value={v.id}>{date(v.created_at)} · {v.name} · {v.id.slice(0, 8)}（{v.parent_job_id ? '基于 ' + v.parent_job_id.slice(0, 8) : '源自原片'}） · {v.status === 'succeeded' ? reviewNames[v.review_status] : '未出片'}</option>)}{!resource.data.versions.some(v => v.id === viewId) && <option value={viewId}>当前版本</option>}</select></label>}{!!resource.data.reviews?.length && <details><summary>此版本审片记录（最近 30 条）</summary><ul>{resource.data.reviews.map((r,i) => <li key={i}>{date(r.created_at)} · {reviewNames[r.status]}{r.note && ' · ' + r.note}</li>)}</ul></details>}<dl className="detail-list"><div><dt>分类 / 档次</dt><dd>{categoryNames[job.category]} / {job.tier === 'standard' ? '普修' : '精修'}</dd></div><div><dt>确认积分</dt><dd>{job.credits} 积分</dd></div><div><dt>创建时间</dt><dd>{date(job.created_at)}</dd></div><div><dt>完成时间</dt><dd>{date(job.finished_at)}</dd></div>{Boolean(job.output_width) && <div><dt>结果尺寸</dt><dd>{job.output_width} × {job.output_height}</dd></div>}</dl>{resource.error && <Notice kind="error">{resource.error}</Notice>}<button className="text-link" onClick={() => setShowPrompt(v => !v)}>{showPrompt ? '收起本次修图要求' : '查看本次修图要求'}</button>{showPrompt && <p className="prompt-box">{job.prompt}</p>}{job.status === 'succeeded' && <><div className="review-checklist"><strong>交付前请逐项查看</strong><span>{portraitControls ? '人物身份与数量、五官和手部' : '主体形状、数量、结构与比例'}</span><span>{portraitControls ? '皮肤纹理、衣物细节与背景' : '真实文字、材质、纹理与场景内容'}</span><span>局部接缝、清晰度与整组色调</span></div><label className="compact-label">审片备注<textarea rows={3} value={note} onChange={e => setNote(e.target.value)} maxLength={1000} placeholder="记录需要调整的细节" disabled={!canReview} /></label>{canReview ? <div className="review-buttons"><Button className="full" busy={busy} disabled={!!job.cloud_quality?.fallback} onClick={() => review('approved')}><Check size={16} />审片通过</Button><div><Button variant="secondary" disabled={busy} onClick={() => review('rework')}>标记需返工</Button><Button variant="ghost" disabled={busy} onClick={() => review('rejected')}>不采用</Button></div></div> : <Notice>当前角色没有审片权限，可请负责人或审片员确认。</Notice>}</>}</aside></div></Modal>{local && resource.data.asset && <LocalRetouch asset={resource.data.asset} parentJobId={job.review_status === 'approved' ? job.id : undefined} onClose={() => setLocal(false)} onSaved={id => { setLocal(false); setViewId(id); void onSaved(); }} />}{rework && <ReworkDialog job={job} onClose={() => setRework(false)} onCreated={async newJob => { resource.setData({ job: newJob }); setViewId(newJob.id); setNote(newJob.review_note || ''); setShowPrompt(false); setRework(false); await onSaved(); }} />}</>;
+  return <><Modal title={job.filename} onClose={() => !busy && onClose()} wide footer={<><div className="review-footer-meta"><JobBadge status={job.status} fallback={job.cloud_quality?.fallback} />{job.status === 'succeeded' && <ReviewBadge status={job.review_status} />}</div><div className="row-actions">{canEdit && job.status === 'succeeded' && resource.data.asset && <Button variant="secondary" disabled={busy || !!transitionTo} onClick={() => setLocal(true)}>{job.review_status === 'approved' ? '基于此版本局部精修' : '从原片局部精修'}</Button>}{canEdit && job.status === 'succeeded' && <Button variant="secondary" disabled={busy || !!transitionTo} onClick={() => setRework(true)}><RotateCcw size={15} />生成返工版本</Button>}{job.status === 'succeeded' && job.output_url && <a className="btn btn-secondary" href={`/api/jobs/${job.id}/download`} download><Download size={15} />{job.cloud_quality?.fallback ? '下载回退底图' : '下载候选'}</a>}</div></>}><div className="review-layout"><section>{job.status === 'succeeded' && job.output_url ? <ReviewPhotoTransition photoId={job.id} transitionTo={transitionTo} onSettled={(id, ready) => { if (ready) setTransitionTo(current => current === id ? null : current); }} original={job.original_url} output={job.output_url} name={job.filename} originalLabel={job.asset_original_url && job.original_url !== job.asset_original_url ? '处理基底' : '原片'} /> : <div className="pending-preview">{job.original_url && <img src={job.original_url} alt={`${job.filename} 处理基底`} />}{['queued','processing'].includes(job.status) ? <JobLoading jobId={job.id} status={job.status} progress={job.progress} createdAt={job.created_at} /> : <div><JobBadge status={job.status} /><p>{job.status === 'unknown' ? '请求结果正在核实，请勿重复生成同一任务。' : job.status === 'failed' ? job.error_message || '本次未生成可用结果，请查看失败原因。' : '任务已取消。'}</p></div>}</div>}</section><aside className="review-sidebar"><p className="eyebrow">修图记录</p><p className="model-record">{job.model_statement || MODEL_STATEMENT}</p>{job.face_check?.reason && <Notice>{job.face_check.reason} {job.face_check.original_faces} → {job.face_check.result_faces}</Notice>}{job.cloud_quality?.fallback && <Notice kind="error">{job.error_message}</Notice>}<h3>{job.style_name}</h3>{!!resource.data.versions?.length && <label className="compact-label">同一原片的版本（最近 100 个）<select value={viewId} disabled={busy || !!transitionTo} onChange={e => setViewId(e.target.value)}>{resource.data.versions.map(v => <option key={v.id} value={v.id}>{date(v.created_at)} · {v.name} · {v.id.slice(0, 8)}（{v.parent_job_id ? '基于 ' + v.parent_job_id.slice(0, 8) : '源自原片'}） · {v.status === 'succeeded' ? reviewNames[v.review_status] : '未出片'}</option>)}{!resource.data.versions.some(v => v.id === viewId) && <option value={viewId}>当前版本</option>}</select></label>}{!!resource.data.reviews?.length && <details><summary>此版本审片记录（最近 30 条）</summary><ul>{resource.data.reviews.map((r,i) => <li key={i}>{date(r.created_at)} · {reviewNames[r.status]}{r.note && ' · ' + r.note}</li>)}</ul></details>}<dl className="detail-list"><div><dt>分类 / 档次</dt><dd>{categoryNames[job.category]} / {job.tier === 'standard' ? '普修' : '精修'}</dd></div><div><dt>确认积分</dt><dd>{job.credits} 积分</dd></div><div><dt>创建时间</dt><dd>{date(job.created_at)}</dd></div><div><dt>完成时间</dt><dd>{date(job.finished_at)}</dd></div>{Boolean(job.output_width) && <div><dt>结果尺寸</dt><dd>{job.output_width} × {job.output_height}</dd></div>}</dl>{resource.error && <Notice kind="error">{resource.error}</Notice>}<button className="text-link" onClick={() => setShowPrompt(v => !v)}>{showPrompt ? '收起本次修图要求' : '查看本次修图要求'}</button>{showPrompt && <p className="prompt-box">{job.prompt}</p>}{job.status === 'succeeded' && <><div className="review-checklist"><strong>交付前请逐项查看</strong><span>{portraitControls ? '人物身份与数量、五官和手部' : '主体形状、数量、结构与比例'}</span><span>{portraitControls ? '皮肤纹理、衣物细节与背景' : '真实文字、材质、纹理与场景内容'}</span><span>局部接缝、清晰度与整组色调</span></div><label className="compact-label">审片备注<textarea rows={3} value={note} onChange={e => setNote(e.target.value)} maxLength={1000} placeholder="记录需要调整的细节" disabled={!canReview || busy || !!transitionTo} /></label>{reviewError && <Notice kind="error">{reviewError}</Notice>}{canReview && <p className="micro subtle">修图师可直接确认。通过或标记返工后自动打开下一张照片，最后一张返回项目工作台。</p>}{canReview ? <div className="review-buttons"><Button className="full" busy={busy} disabled={!!transitionTo || !!job.cloud_quality?.fallback} onClick={() => review('approved')}><Check size={16} />审片通过</Button><div><Button variant="secondary" disabled={busy || !!transitionTo} onClick={() => review('rework')}>标记需返工</Button><Button variant="ghost" disabled={busy || !!transitionTo} onClick={() => review('rejected')}>不采用</Button></div></div> : <Notice>当前角色没有审片权限，可请负责人或审片员确认。</Notice>}</>}</aside></div></Modal>{local && resource.data.asset && <LocalRetouch asset={resource.data.asset} parentJobId={job.review_status === 'approved' ? job.id : undefined} onClose={() => setLocal(false)} onSaved={id => { setLocal(false); setViewId(id); void onSaved(); }} />}{rework && <ReworkDialog job={job} onClose={() => setRework(false)} onCreated={async newJob => { resource.setData({ job: newJob }); setViewId(newJob.id); setNote(newJob.review_note || ''); setShowPrompt(false); setRework(false); await onSaved(); }} />}</>;
 }
 
 const regionalEdits = [

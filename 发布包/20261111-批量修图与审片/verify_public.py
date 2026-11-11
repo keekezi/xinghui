@@ -3,9 +3,13 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import argparse
 from urllib.request import Request, urlopen
 
 folder = Path(__file__).resolve().parent
+parser = argparse.ArgumentParser()
+parser.add_argument("--solo-review", action="store_true")
+output = folder.parent / "20261111-单人门店连续处理" if parser.parse_args().solo_review else folder
 dist = folder.parents[1] / "frontend/dist"
 origin = "https://image.fatesage.cn"
 
@@ -26,5 +30,5 @@ for route in routes:
         raise RuntimeError("Public file differs from the tested build: " + route)
     hashes[route] = hashlib.sha256(actual).hexdigest()
 report = {"origin": origin, "health": True, "sha256": hashes}
-(folder / "公网核对.json").write_text(json.dumps(report, indent=2), "utf-8")
+(output / "公网核对.json").write_text(json.dumps(report, indent=2), "utf-8")
 print(json.dumps(report))

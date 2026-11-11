@@ -13,8 +13,11 @@ from production_remote import remote_python
 
 parser = argparse.ArgumentParser()
 parser.add_argument("action", choices=("pack", "publish"))
+parser.add_argument("--solo-review", action="store_true", help="发布单人门店连续审片补丁")
 args = parser.parse_args()
-archive = folder / "batch-review.zip"
+output = folder.parent / "20261111-单人门店连续处理" if args.solo_review else folder
+output.mkdir(exist_ok=True)
+archive = output / "batch-review.zip"
 if args.action == "pack":
     paths = [project / "backend/studio/views_jobs.py", project / "frontend/dist/index.html"]
     paths.extend(sorted((project / "frontend/dist/assets").glob("*")))
@@ -25,7 +28,8 @@ if args.action == "pack":
 else:
     payload = archive.read_bytes()
     digest = hashlib.sha256(payload).hexdigest()
-    source = "expected_digest = " + repr(digest) + "\n" + (folder / "activate.py").read_text("utf-8")
+    baseline = "20261111-ad0264a14ba9" if args.solo_review else "20261111-224904cabfa8"
+    source = f"expected_digest = {digest!r}\nexpected_baseline = {baseline!r}\n" + (folder / "activate.py").read_text("utf-8")
     result = remote_python(source, payload, capture=True)
     print(result)
-    (folder / "上线结果.json").write_text(json.dumps(json.loads(result), indent=2), "utf-8")
+    (output / "上线结果.json").write_text(json.dumps(json.loads(result), indent=2), "utf-8")

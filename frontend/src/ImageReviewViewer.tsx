@@ -11,7 +11,8 @@ import './image-review.css';
 type ViewMode = 'compare' | 'original' | 'output';
 type ViewState = { mode: ViewMode; zoom: 'fit' | number; center: ImagePoint; split: number };
 type ImageInfo = ImageSize & { url: string; loaded: boolean; error: boolean };
-export type ImageReviewViewerProps = { original: string; output?: string; name: string; originalLabel?: string; outputLabel?: string };
+export type PhotoLoadState = 'loading' | 'ready' | 'error';
+export type ImageReviewViewerProps = { original: string; output?: string; name: string; originalLabel?: string; outputLabel?: string; onPhotoLoad?: (state: PhotoLoadState) => void };
 const emptySize = { width: 1, height: 1 };
 
 function useImageInfo(url: string, revision: number): ImageInfo {
@@ -68,9 +69,34 @@ export function ImageReviewViewer(props: ImageReviewViewerProps) {
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [revision, setRevision] = useState(0);
   const before = useImageInfo(props.original, revision), after = useImageInfo(props.output || '', revision);
+  const [decodeFailed, setDecodeFailed] = useState(false);
+  // Wait for the visible image nodes to decode before a continuous-review dissolve.
+  useEffect(() => {
+    const notify = props.onPhotoLoad;
+    if (!notify) return;
+    const required = [before, after].filter(image => image.url);
+    if (required.some(image => image.error)) { notify('error'); return; }
+    if (!required.length || required.some(image => !image.loaded)) { notify('loading'); return; }
+    let alive = true;
+    const nodes = Array.from(wrapper.current?.querySelectorAll<HTMLImageElement>('.image-review-layer img') || []);
+    Promise.all(nodes.map(image => image.decode?.())).then(
+      () => { if (alive) notify('ready'); },
+      () => {
+        if (!alive) return;
+        const available = nodes.every(image => image.complete && image.naturalWidth);
+        setDecodeFailed(!available);
+        notify(available ? 'ready' : 'error');
+      },
+    );
+    return () => { alive = false; };
+  }, [before.url, before.loaded, before.error, after.url, after.loaded, after.error, props.onPhotoLoad]);
   const [view, setView] = useState<ViewState>({ mode: props.original && props.output ? 'compare' : props.output ? 'output' : 'original', zoom: 'fit', center: { x: .5, y: .5 }, split: 50 });
   useEffect(() => { setLarge(false); setView({ mode: props.original && props.output ? 'compare' : props.output ? 'output' : 'original', zoom: 'fit', center: { x: .5, y: .5 }, split: 50 }); }, [props.original, props.output]);
-  const shared = { ...props, before, after, view, setView, revision, onRetry: () => setRevision(value => value + 1) };
+  const asFailed = (info: ImageInfo) => decodeFailed ? { ...info, loaded: false, error: true } : info;
+  const shared = { ...props, before: asFailed(before), after: asFailed(after), view, setView, revision, onRetry: () => {
+    setDecodeFailed(false);
+    setRevision(value => value + 1);
+  } };
   return <div className="image-review-container" ref={wrapper}>
     <ReviewSurface {...shared} active={!large} onExpand={() => { setOrigin(wrapper.current?.getBoundingClientRect() || null); setLarge(true); }} />
     {large && <LargeImageDialog name={props.name} origin={origin} onClose={() => setLarge(false)}><ReviewSurface {...shared} active large /></LargeImageDialog>}
