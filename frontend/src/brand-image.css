@@ -1,0 +1,12 @@
+/* 星绘-image 手绘星核。以同系列星核为结构参考，经 imagegen 重绘彩色光笔与发光内核。 */
+.brand-symbol { background:transparent; box-shadow:none; border:0; overflow:visible; flex-shrink:0; }
+.topbar .brand-symbol { width:38px; height:38px; }
+.brand-symbol .brand-mark { display:block; width:100%; height:100%; object-fit:contain; }
+.brand-mark { display:block; flex-shrink:0; }
+.brand strong { white-space:nowrap; letter-spacing:-.025em; }
+.app-loader .brand-symbol { width:62px; height:62px; }
+@media(max-width:460px) {
+  .topbar .brand-symbol { width:34px; height:34px; }
+  .topbar .brand strong { font-size:16px; }
+  .topbar .brand { gap:6px; }
+}

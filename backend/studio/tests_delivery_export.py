@@ -1,0 +1,93 @@
+import io
+import tempfile
+import zipfile
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
+from django.test import TransactionTestCase
+from PIL import Image, ImageChops
+
+from .models import Asset, Job, Project, Tenant, TenantMember
+
+
+class DeliveryTests(TransactionTestCase):
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.enterContext(self.settings(MEDIA_ROOT=root.name, PRIVATE_STORAGE_ROOT=Path(root.name), RUNTIME_DIR=Path(root.name)))
+        user = get_user_model().objects.create_user("delivery")
+        tenant = Tenant.objects.create(name="试片影楼", owner=user)
+        TenantMember.objects.create(user=user, tenant=tenant, role="owner")
+        project = Project.objects.create(name="测试项目", tenant=tenant, created_by=user)
+        asset = Asset.objects.create(tenant=tenant, project=project, uploaded_by=user, filename="照片.png",
+                                   byte_size=0, width=1440, height=720)
+        self.job = Job.objects.create(asset=asset, project=project, tenant=tenant, created_by=user,
+               idempotency_key="delivery-1", credits=0, status="succeeded", review_status="approved",
+               output_width=1440, output_height=720)
+        picture = io.BytesIO()
+        Image.new("RGB", (1440, 720), "white").save(picture, "PNG")
+        self.original = picture.getvalue()
+        self.job.output.save("portrait.png", ContentFile(self.original))
+        self.client.force_login(user)
+
+    def export(self, **kwargs):
+        return self.client.post("/api/export", {"job_ids":[str(self.job.pk)], **kwargs}, content_type="application/json")
+
+    def archive(self, **kwargs):
+        result = self.export(**kwargs)
+        self.assertEqual(result.status_code, 200)
+        try:
+            return zipfile.ZipFile(io.BytesIO(b"".join(result.streaming_content)))
+        finally:
+            result.close()
+
+    def test_default_original_and_transcoded_sizes_and_watermark(self):
+        with self.archive() as archive:
+            self.assertEqual(archive.read(archive.namelist()[0]), self.original)
+        specs = [{"format":"jpeg","edge":1080},{"format":"webp","edge":2048},{"format":"png","edge":0}]
+        with self.archive(variants=specs, watermark=True) as archive:
+            self.assertEqual(len(archive.namelist()), 3)
+            for name in archive.namelist():
+                with Image.open(io.BytesIO(archive.read(name))) as image:
+                    self.assertEqual(image.format, name.split("-")[0].upper())
+                    self.assertEqual(image.size, (1080,540) if image.format == "JPEG" else (1440,720))
+                    self.assertEqual(image.getpixel((0,0)), (255,255,255))
+                    self.assertIsNotNone(ImageChops.difference(image, Image.new("RGB", image.size,"white")).getbbox())
+        with self.job.output.open() as source:
+            self.assertEqual(source.read(), self.original)
+
+    def test_invalid_and_unapproved_never_export(self):
+        self.assertEqual(self.export(variants=[]).status_code,400)
+        self.assertEqual(self.export(watermark="yes").status_code,400)
+        self.assertEqual(self.export(variants=[{"format":"jpeg","edge":-1}]).status_code,400)
+        self.job.review_status = "rework"
+        self.job.save()
+        self.assertEqual(self.export().status_code,403)
+
+    def test_fallback_shows_base_and_never_exports_as_approved(self):
+        self.job.error_code="cloud_quality_fallback"
+        self.job.review_status="rework"
+        self.job.error_message="选区结构偏移，已恢复处理底图；本次未扣积分。"
+        self.job.recipe_snapshot={"cloud_quality":{"check":"cloud_region_v1","fallback":True,"reason":"structure"},
+                                  "quoted_credits":5}
+        self.job.save()
+        url="/api/jobs/"+str(self.job.pk)
+        detail=self.client.get(url).json()["job"]
+        self.assertTrue(detail["cloud_quality"]["fallback"])
+        self.assertIn("底图",detail["model_statement"])
+        self.assertEqual(self.client.post(url+"/review",{"status":"approved"},content_type="application/json").status_code,409)
+        self.assertEqual(self.export().status_code,403)
+        # Even an imported external approval cannot turn the rejected render into a deliverable.
+        Job.objects.filter(pk=self.job.pk).update(review_status="approved")
+        self.assertEqual(self.export().status_code,403)
+
+    def test_reviewer_history_records_version_and_notes(self):
+        url = "/api/jobs/" + str(self.job.pk)
+        for state,note in (("rework","检查边缘"),("approved","已核对")):
+            response = self.client.post(url+"/review", {"status":state,"note":note}, content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+        snapshot = self.client.get(url+"?history=1").json()
+        self.assertEqual(snapshot["asset"]["id"], str(self.job.asset_id))
+        self.assertEqual(snapshot["versions"][0]["id"], str(self.job.pk))
+        self.assertEqual([r["note"] for r in snapshot["reviews"]], ["已核对", "检查边缘"])
