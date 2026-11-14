@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-preview/
+*.tsbuildinfo
+tests/golden/*.bin
+tests/golden/meta.json
+__pycache__/
+.env
+tmp/
+.DS_Store
+tests/relight/*.bin
+tests/relight/meta.json
+apps/web/dist-esbuild/

@@ -1,0 +1,62 @@
+/* 星绘标志的动画。入场一次，之后各层用不同周期循环，叠起来不重复。 */
+.xl { display: block; overflow: visible; }
+.xl * { transform-box: view-box; transform-origin: 120px 120px; }
+
+/* —— 刻度环 —— */
+.xl-tick { stroke: #f2c78c; stroke-opacity: 0.28; stroke-width: 0.8; }
+.xl-tick-long { stroke-opacity: 0.6; stroke-width: 1; }
+.xl-ticks { animation: xl-spin 90s linear infinite reverse, xl-fade 0.6s 0.1s both; }
+.xl-ring { fill: none; stroke: #f2c78c; stroke-opacity: 0.55; stroke-width: 1; }
+.xl-ring-dash { fill: none; stroke: #f2c78c; stroke-opacity: 0.3; stroke-width: 0.8; stroke-dasharray: 2 7 14 7; animation: xl-spin 46s linear infinite, xl-fade 0.6s 0.3s both; }
+
+/* 描线入场：Motion Prompt #004，0.08–0.7 s 三次缓入缓出 */
+.xl-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: xl-draw 0.62s 0.08s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+
+/* —— 光圈叶片：整体缓慢对焦，叶片依次亮起 —— */
+.xl-iris { animation: xl-focus 7s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.xl-blade { animation: xl-blade-in 0.5s calc(0.3s + var(--i) * 0.06s) cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.xl-blade-edge { fill: none; stroke: #f2c78c; stroke-opacity: 0.62; stroke-width: 1; stroke-linecap: round; }
+.xl-blade-fill { animation: xl-blade-glint 7s calc(var(--i) * 1s) ease-in-out infinite; }
+
+/* —— 一笔光 —— */
+.xl-brush { animation: xl-spin 16s linear infinite; }
+.xl-stroke { fill: none; stroke-linecap: round; }
+.xl-stroke-a { stroke-width: 1; animation-delay: 0.4s; animation-duration: 1.2s; }
+.xl-stroke-b { stroke-width: 2.4; animation-delay: 0.85s; animation-duration: 0.85s; }
+.xl-stroke-c { stroke-width: 4.2; animation-delay: 1.2s; animation-duration: 0.5s; }
+.xl-tip { fill: #fff6e4; animation: xl-pop 0.4s 1.6s cubic-bezier(0.34, 1.56, 0.64, 1) both, xl-tip 2.4s 2s ease-in-out infinite; }
+
+/* —— 星 —— */
+.xl-star-major { animation: xl-pop 0.7s 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) both, xl-breathe 5s 1.6s ease-in-out infinite; }
+.xl-star-minor { fill: #f2c78c; fill-opacity: 0.5; animation: xl-pop-rot 0.6s 0.95s cubic-bezier(0.34, 1.56, 0.64, 1) both, xl-twirl 9s 1.6s ease-in-out infinite; }
+.xl-core { fill: #fffaf0; animation: xl-pop 0.4s 1.05s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.xl-glow { animation: xl-fade 1.2s 0.6s both, xl-glow 5s 1.8s ease-in-out infinite; }
+.xl-mote { fill: #ffe9c4; animation: xl-twinkle var(--t) var(--d) ease-in-out infinite; opacity: 0; }
+
+/* 小号标志：去掉入场，线条加粗保证 24px 下可读 */
+.xl-mark .xl-draw { animation: none; stroke-dashoffset: 0; }
+.xl-mark .xl-blade, .xl-mark .xl-star-major, .xl-mark .xl-core, .xl-mark .xl-tip { animation-delay: 0s; }
+.xl-mark .xl-tick { stroke-width: 1.6; }
+.xl-mark .xl-ring { stroke-width: 2; }
+.xl-mark .xl-blade-edge { stroke-width: 2.2; }
+.xl-mark .xl-stroke-a { stroke-width: 2.4; }
+.xl-mark .xl-stroke-b { stroke-width: 4.5; }
+.xl-mark .xl-stroke-c { stroke-width: 7; }
+.xl-mark .xl-tip { r: 5.5px; }
+
+.xl-wordmark { display: inline-flex; align-items: center; gap: 10px; }
+.xl-word { font-family: var(--font-serif); font-size: 18px; letter-spacing: 0.22em; color: var(--text); font-weight: 500; }
+
+@keyframes xl-spin { to { transform: rotate(360deg); } }
+@keyframes xl-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes xl-draw { to { stroke-dashoffset: 0; } }
+@keyframes xl-pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes xl-pop-rot { from { transform: rotate(45deg) scale(0); opacity: 0; } to { transform: rotate(45deg) scale(1); opacity: 1; } }
+@keyframes xl-blade-in { from { transform: rotate(-40deg) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes xl-focus { 0%, 100% { transform: rotate(0deg) scale(1); } 45% { transform: rotate(-16deg) scale(0.93); } 60% { transform: rotate(-16deg) scale(0.93); } }
+@keyframes xl-blade-glint { 0%, 100% { opacity: 0.55; } 12% { opacity: 1; } 30% { opacity: 0.55; } }
+@keyframes xl-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes xl-twirl { 0%, 100% { transform: rotate(45deg) scale(1); } 50% { transform: rotate(135deg) scale(1.25); } }
+@keyframes xl-glow { 0%, 100% { opacity: 0.75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.12); } }
+@keyframes xl-tip { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes xl-twinkle { 0%, 100% { opacity: 0; } 50% { opacity: 0.9; } }

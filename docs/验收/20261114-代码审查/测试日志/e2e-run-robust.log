@@ -1,0 +1,16 @@
+已生成 dist-preview/星绘本地预览.html（843 KB，含 /Users/kezisama/coderkezi/星绘美学版/apps/web/public/samples/sample.jpg，只在本机用，不要提交或外发）
+  ✓ 本地预览带示例照片
+
+[一] 三套显卡方案（?gfx=a|b|c，?tier=high，样片 1280×1707）
+  ✓ 方案 A：出片：16.6 秒
+  ✓ 方案 A：出真成片（不是示意效果）：方案 a，Worker worker/module，成片与原片平均差 20.26
+  ✓ 方案 A：确实用的是这一套："a"
+  ✓ 方案 A：强度 0 时成片与原片最大差 ≤ 1：0/255
+page.waitForEvent: Timeout 120000ms exceeded while waiting for event "download"
+=========================== logs ===========================
+waiting for event "download"
+============================================================
+    at /Users/kezisama/coderkezi/星绘美学版/tests/e2e/run-robust.cjs:193:44 {
+  log: [],
+  name: 'TimeoutError'
+}

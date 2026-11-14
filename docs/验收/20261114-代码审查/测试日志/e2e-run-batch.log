@@ -1,0 +1,19 @@
+构建本地预览（含示例照片）…
+已生成 dist-preview/星绘本地预览.html（843 KB，含 /Users/kezisama/coderkezi/星绘美学版/tmp/样片.jpg，只在本机用，不要提交或外发）
+
+[1] 一次拖入 4 张照片 + 1 个文本文件
+  ✓ 内存里生成四张变体：01-原样.jpg 600×800，02-翻转.jpg 600×800，03-裁切.jpg 540×630，04-调亮.jpg 600×800
+  ✓ 非图片文件被跳过并提示：跳过了 1 个不是图片的文件
+  ✓ 胶片条出现 4 格，第 1 张高亮，顶栏写「· 1 / 4」：{"cells":4,"selected":0,"count":"· 1 / 4"}
+  ✓ 其它张在空闲时预处理（状态：就绪/已预处理），会话仍只有当前张一个：ready prepped prepped prepped
+  ✓ 存活会话 1 个：{"alive":1,"peak":1}
+
+[2] 给第 1 张改风格与强度 → 切到第 2 张 → 切回
+  ✓ 第 1 张：胶片、强度 80：胶片 80
+  ✓ 重建会话期间垫着缩略图、处于显影态（不闪空白）：{"cover":true,"developing":true}
+page.waitForFunction: Timeout 180000ms exceeded.
+    at waitReady (/Users/kezisama/coderkezi/星绘美学版/tests/e2e/run-batch.cjs:115:14)
+    at /Users/kezisama/coderkezi/星绘美学版/tests/e2e/run-batch.cjs:193:11 {
+  log: [],
+  name: 'TimeoutError'
+}

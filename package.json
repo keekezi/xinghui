@@ -1,0 +1,45 @@
+{
+  "name": "xinghui-aesthetic",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @xinghui/web",
+    "build": "npm run build -w @xinghui/web",
+    "build:esbuild": "node scripts/build-static.cjs",
+    "typecheck": "tsc -p packages/engine && tsc -p packages/recipe && tsc -p apps/web",
+    "preview:single": "node scripts/build-preview.cjs",
+    "golden:ref": "cd tests/golden && python3 make_ref.py",
+    "test:golden": "node tests/golden/run.cjs",
+    "test:blemish": "node tests/golden/run-blemish.cjs",
+    "check:parse": "node tests/parse/run-parse.cjs",
+    "check:pipeline": "node tests/pipeline/run-pipeline.cjs",
+    "test:e2e": "node tests/e2e/run-e2e.cjs",
+    "test:relight": "cd tests/relight && python3 make_ref.py && cd ../.. && node tests/relight/run-relight.cjs",
+    "test:recipe": "node tests/recipe/run-recipe.cjs",
+    "test:api": "node tests/api/run-api.cjs",
+    "test:static": "node tests/api/run-static.cjs",
+    "api": "node apps/api/server.mjs",
+    "start": "node --env-file-if-exists=.env apps/api/server.mjs",
+    "serve": "npm run build && npm start",
+    "test:batch": "node tests/e2e/run-batch.cjs",
+    "test:advisor": "node tests/e2e/run-advisor.cjs",
+    "test:perf": "node tests/perf/run-perf.cjs",
+    "test:robust": "node tests/e2e/run-robust.cjs",
+    "test:export": "node tests/e2e/run-export.cjs",
+    "test:qc": "node tests/qc/run-qc.cjs",
+    "test:patch": "node tests/e2e/run-patch.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.0",
+    "playwright": "^1.63.0",
+    "typescript": "^6.0.3"
+  }
+}
