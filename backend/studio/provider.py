@@ -323,12 +323,17 @@ class ImageProvider:
                         raise ProviderError("image_too_large", "模型图片超过安全大小上限", metadata=metadata)
                     atomic_write(directory / "response-image.bin", binary)
                     manifest["image_file"] = "response-image.bin"
+                    # Persist receipt time as soon as image bytes are durable;
+                    # a crash while writing the manifest must not erase proof
+                    # that the paid result arrived before its original cutoff.
+                    if on_checkpoint:
+                        on_checkpoint(metadata)
                 elif isinstance(item.get("url"), str) and 0 < len(item["url"]) <= 8192:
                     manifest["result_url"] = item["url"]
                 else:
                     raise ProviderError("missing_image_result", "模型未返回可恢复图片，结果待确认", metadata=metadata)
                 atomic_write(manifest_path, json.dumps(manifest, ensure_ascii=False).encode("utf-8"))
-                if on_checkpoint:
+                if on_checkpoint and "image_file" not in manifest:
                     on_checkpoint(metadata)
             return self.resume(directory)
         except ProviderError as exc:

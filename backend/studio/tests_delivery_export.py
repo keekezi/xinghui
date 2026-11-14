@@ -8,7 +8,7 @@ from django.core.files.base import ContentFile
 from django.test import TransactionTestCase
 from PIL import Image, ImageChops
 
-from .models import Asset, Batch, Job, Project, Tenant, TenantMember
+from .models import Asset, Attempt, Batch, Job, Project, Tenant, TenantMember
 
 
 class DeliveryTests(TransactionTestCase):
@@ -33,6 +33,22 @@ class DeliveryTests(TransactionTestCase):
 
     def export(self, **kwargs):
         return self.client.post("/api/export", {"job_ids":[str(self.job.pk)], **kwargs}, content_type="application/json")
+
+    def test_old_expired_error_explains_upstream_failure_without_changing_job(self):
+        job = self.job
+        job.status, job.error_code = "failed", "unknown_expired"
+        job.error_message = "模型结果超过核对期限，积分已释放"
+        job.current_attempt = Attempt.objects.create(job=job, sequence=1,
+            http_status=500, status="unknown", provider_request_id="private-request-reference")
+        job.save()
+        response = self.client.get(f"/api/jobs/{job.pk}?history=1")
+        self.assertEqual(response.status_code, 200)
+        reason = response.json()["job"]["failure_reason"]
+        self.assertIn("HTTP 500", reason)
+        self.assertIn("未收到", reason)
+        self.assertNotIn("private-request-reference", reason)
+        job.refresh_from_db()
+        self.assertEqual(job.error_message, "模型结果超过核对期限，积分已释放")
 
     def archive(self, **kwargs):
         result = self.export(**kwargs)

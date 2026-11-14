@@ -236,6 +236,66 @@ class BillingTests(BillingFactories, TestCase):
         release_job(other, "已删除")
         self.assert_balanced()
 
+    def test_recovery_settlement_uses_persisted_current_attempt_not_caller_time(self):
+        self.free(20)
+        job = self.job(5)
+        reserve_job(job)
+        now = timezone.now()
+        deadline = now - timedelta(seconds=1)
+        attempt = Attempt.objects.create(job=job, sequence=1, status="unknown", lease_token="current",
+            dispatched_at=now - timedelta(minutes=2), response_received_at=deadline - timedelta(seconds=1),
+            checkpoint_path="saved/checkpoint.json")
+        Job.objects.filter(pk=job.pk).update(status="unknown", current_attempt=attempt,
+            lease_token="current", unknown_deadline=deadline)
+        # Stale/tampered caller instances and old lease tokens cannot renew billing.
+        job.unknown_deadline = now + timedelta(days=1)
+        for credentials in ({}, {"attempt_id":attempt.pk, "lease_token":"old"},
+                            {"attempt_id":uuid.uuid4(), "lease_token":"current"}):
+            with self.subTest(credentials=credentials):
+                with self.assertRaises(BillingError) as error:
+                    settle_job(job, **credentials)
+                self.assertEqual(error.exception.code, "UNKNOWN_DEADLINE_PASSED")
+        settle_job(job, attempt_id=attempt.pk, lease_token="current")
+        settle_job(job, attempt_id=attempt.pk, lease_token="current")
+        wallet = Wallet.objects.get(tenant=self.tenant)
+        self.assertEqual((wallet.available, wallet.reserved, wallet.consumed), (15, 0, 5))
+        self.assertEqual(CreditLedger.objects.filter(kind="settle").count(), 1)
+        job.refresh_from_db()
+        self.assertEqual(job.unknown_deadline, deadline)
+        self.assert_balanced()
+
+    def test_recovery_window_never_accepts_late_or_foreign_receipt(self):
+        self.free(20)
+        job = self.job(5)
+        reserve_job(job)
+        now = timezone.now()
+        deadline = now - timedelta(seconds=1)
+        dispatched = deadline - timedelta(minutes=2)
+        attempt = Attempt.objects.create(job=job, sequence=1, status="unknown", lease_token="current",
+            dispatched_at=dispatched, checkpoint_path="saved/checkpoint.json")
+        Job.objects.filter(pk=job.pk).update(status="unknown", current_attempt=attempt,
+            lease_token="current", unknown_deadline=deadline)
+        for receipt in (None, deadline + timedelta(microseconds=1), dispatched - timedelta(microseconds=1)):
+            Attempt.objects.filter(pk=attempt.pk).update(response_received_at=receipt)
+            with self.subTest(receipt=receipt):
+                with self.assertRaises(BillingError) as error:
+                    settle_job(job, attempt_id=attempt.pk, lease_token="current")
+                self.assertEqual(error.exception.code, "UNKNOWN_DEADLINE_PASSED")
+        Attempt.objects.filter(pk=attempt.pk).update(response_received_at=deadline)
+        with patch("studio.billing.timezone.now", return_value=deadline + timedelta(minutes=15)):
+            with self.assertRaises(BillingError) as error:
+                settle_job(job, attempt_id=attempt.pk, lease_token="current")
+            self.assertEqual(error.exception.code, "UNKNOWN_DEADLINE_PASSED")
+        another = self.job(1)
+        foreign = Attempt.objects.create(job=another, sequence=1, status="unknown", lease_token="current",
+            dispatched_at=dispatched, response_received_at=deadline, checkpoint_path="saved/checkpoint.json")
+        Job.objects.filter(pk=job.pk).update(current_attempt=foreign)
+        with self.assertRaises(BillingError) as error:
+            settle_job(job, attempt_id=foreign.pk, lease_token="current")
+        self.assertEqual(error.exception.code, "UNKNOWN_DEADLINE_PASSED")
+        self.assertEqual(Wallet.objects.get(tenant=self.tenant).consumed, 0)
+        self.assert_balanced()
+
     def test_cross_tenant_asset_is_rejected_without_reservation(self):
         self.free(10)
         other = Tenant.objects.create(name="另一影楼", owner=self.user)

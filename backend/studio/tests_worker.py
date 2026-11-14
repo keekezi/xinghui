@@ -212,6 +212,97 @@ class WorkerTests(WorkerFixture, TransactionTestCase):
         self.assertEqual(len(session.calls), 1)
         self.assertEqual(self.wallet().consumed, 5)
 
+    def test_expiry_retains_original_gateway_failure(self):
+        job = self.job()
+        session = FakeSession(FakeResponse(status=500))
+        with patch("studio.provider.requests.Session", return_value=session):
+            worker.process_once()
+            job.refresh_from_db()
+            self.assertEqual(job.current_attempt.error_code, "provider_status_unknown")
+            with patch("studio.worker.timezone.now", return_value=job.unknown_deadline + timedelta(seconds=1)):
+                stats = worker.recover_stale_jobs()
+                worker.recover_stale_jobs()
+        job.refresh_from_db()
+        self.assertEqual(stats["expired"], 1)
+        self.assertEqual(job.error_code, "unknown_expired")
+        self.assertEqual(job.current_attempt.error_code, "provider_status_unknown")
+        self.assertEqual(job.current_attempt.http_status, 500)
+        self.assertIn("HTTP 500", job.error_message)
+        self.assertIn("重新提交", job.error_message)
+        self.assertEqual((self.wallet().available, self.wallet().reserved, self.wallet().consumed), (100, 0, 0))
+        self.assertEqual(len(session.calls), 1)
+
+    def test_received_checkpoint_has_one_bounded_recovery_window_after_deadline(self):
+        job = self.job()
+        session = FakeSession(self.response())
+        with patch("studio.provider.requests.Session", return_value=session):
+            with patch("studio.worker.billing.settle_job", side_effect=RuntimeError("simulated commit boundary")):
+                worker.process_once()
+            job.refresh_from_db()
+            receipt = job.current_attempt.response_received_at
+            self.assertIsNotNone(receipt)
+            original_deadline = receipt + timedelta(seconds=1)
+            Job.objects.filter(pk=job.pk).update(unknown_deadline=original_deadline)
+            self.stale(job)
+            with patch("studio.worker.timezone.now", return_value=receipt + timedelta(seconds=2)):
+                stats = worker.recover_stale_jobs()
+                worker.recover_stale_jobs()
+        job.refresh_from_db()
+        self.assertEqual(stats["recovered"], 1)
+        self.assertEqual(job.status, "succeeded")
+        self.assertEqual(job.unknown_deadline, original_deadline)
+        self.assertEqual(self.wallet().consumed, 5)
+        self.assertEqual(len(session.calls), 1)
+        self.assertEqual(CreditLedger.objects.filter(kind="settle").count(), 1)
+
+    def test_saved_checkpoint_cannot_extend_recovery_past_fixed_window(self):
+        job = self.job()
+        session = FakeSession(self.response())
+        with patch("studio.provider.requests.Session", return_value=session):
+            with patch("studio.worker.billing.settle_job", side_effect=RuntimeError("simulated commit boundary")):
+                worker.process_once()
+            job.refresh_from_db()
+            deadline = job.current_attempt.response_received_at + timedelta(seconds=1)
+            checkpoint = self.root / job.current_attempt.checkpoint_path
+            self.assertTrue(checkpoint.is_file())
+            Job.objects.filter(pk=job.pk).update(unknown_deadline=deadline)
+            with patch("studio.worker.timezone.now", return_value=deadline + timedelta(minutes=15)):
+                stats = worker.recover_stale_jobs()
+                worker.recover_stale_jobs()
+        job.refresh_from_db()
+        self.assertEqual(stats["expired"], 1)
+        self.assertEqual(job.status, "failed")
+        self.assertEqual(job.unknown_deadline, deadline)
+        self.assertEqual((self.wallet().available, self.wallet().reserved, self.wallet().consumed), (100, 0, 0))
+        self.assertEqual(len(session.calls), 1)
+        self.assertFalse(checkpoint.is_file())
+
+    def test_manifest_crash_retains_receipt_for_bounded_recovery(self):
+        job = self.job()
+        session = FakeSession(self.response())
+        def fail_manifest(path, data):
+            if path.name == "checkpoint.json":
+                raise OSError("simulated manifest interruption")
+            atomic_write(path, data)
+        with patch("studio.provider.requests.Session", return_value=session):
+            with patch("studio.provider.atomic_write", side_effect=fail_manifest):
+                worker.process_once()
+            job.refresh_from_db()
+            receipt = job.current_attempt.response_received_at
+            self.assertIsNotNone(receipt)
+            deadline = receipt + timedelta(seconds=1)
+            checkpoint = self.root / job.current_attempt.checkpoint_path
+            self.assertFalse(checkpoint.exists())
+            self.assertTrue((checkpoint.parent / "response-image.bin").is_file())
+            Job.objects.filter(pk=job.pk).update(unknown_deadline=deadline)
+            self.stale(job)
+            with patch("studio.worker.timezone.now", return_value=deadline + timedelta(seconds=1)):
+                self.assertEqual(worker.recover_stale_jobs()["recovered"], 1)
+        job.refresh_from_db()
+        self.assertEqual(job.status, "succeeded")
+        self.assertEqual(self.wallet().consumed, 5)
+        self.assertEqual(len(session.calls), 1)
+
     def test_prepared_crash_requeues_safely_before_any_call(self):
         job = self.job()
         self.assertEqual(worker._claim_next(), job.pk)

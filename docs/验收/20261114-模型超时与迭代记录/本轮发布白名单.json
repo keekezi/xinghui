@@ -1,0 +1,125 @@
+{
+  "release": "20261114-8534ef619a51",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "2f7804c6a2a457ce14000caca3481719eaf9ca29128a59ecd6f8f43d48647e91"
+    },
+    {
+      "path": "backend/studio/worker.py",
+      "sha256": "d3d97bb30e8a010890942ed3be2298fdbeac11bf512ae7cbcfa4ac14946821c4"
+    },
+    {
+      "path": "backend/studio/provider.py",
+      "sha256": "01c17132b1582b4418770f3ef454fd2cd834c21156e9dc98c3c5af35f1017395"
+    },
+    {
+      "path": "backend/studio/billing.py",
+      "sha256": "97be539a32004f00b8f3efa5354aa72c74d4574f2abc74922b8965105ce33108"
+    },
+    {
+      "path": "backend/studio/serializers.py",
+      "sha256": "140039ba4aefcf2c82ac79c416ea97fdaeada6db0f9651686a7c1a5505e7054a"
+    },
+    {
+      "path": "backend/studio/tests_worker.py",
+      "sha256": "59f5ba16609560d51874da55e55d9ffcfa5e8490d071058aca5edd34fc65990a"
+    },
+    {
+      "path": "backend/studio/tests_billing.py",
+      "sha256": "d46fee3d069b610a65c55b5a075e313d2773b4a940c97d9cd8ba406798da0c65"
+    },
+    {
+      "path": "backend/studio/tests_delivery_export.py",
+      "sha256": "01587e8b24c7c7794ab7e09fa58bb5a275ace4a02bda9f32b5c2b5742efe208e"
+    },
+    {
+      "path": "frontend/src/App.tsx",
+      "sha256": "44b8a6f4126a6f2fc0ae580041b3f0404d9c8a55b14e5f43379bcae6ce3a83b4"
+    },
+    {
+      "path": "frontend/src/types.ts",
+      "sha256": "5287510163894f4f7416825dde06a0c62837914e68a547b4c67d74647c3df724"
+    },
+    {
+      "path": "frontend/src/i18nDictionary.ts",
+      "sha256": "dc8dca76fd62f696aca967b3947af9471a6fbcec56290230d053097ad7c69833"
+    },
+    {
+      "path": "frontend/src/pages/Jobs.tsx",
+      "sha256": "7ace5957c6de71d68439cdab1f338c63ba439b076118d60e7cf03f1879873793"
+    },
+    {
+      "path": "frontend/src/pages/ReleaseHistory.tsx",
+      "sha256": "241888829e424fbd6007db1a36557cfbb4802dc2e56728b12b1a51efb1f4cece"
+    },
+    {
+      "path": "frontend/src/releaseHistory.ts",
+      "sha256": "dbb6a9389fac42df9e26ac73f5ed0f22ef8b6be22c824045c5473ff9a91b2507"
+    },
+    {
+      "path": "frontend/src/release-history.css",
+      "sha256": "775020ff9d3be7eee5e8cbdd90b750237a53c16717f7dcf874cfa834e15f3d84"
+    },
+    {
+      "path": "frontend/scripts/release-history.test.mjs",
+      "sha256": "32731f1d1c818029cd991aac4a6630f3a4731e0a89f9f30284b2c771edf78fb2"
+    },
+    {
+      "path": "docs/文件结构说明.md",
+      "sha256": "0469818becfee6f1b31960c9d007883594da889669683cbc6c7a1a7f38bb1128"
+    },
+    {
+      "path": "docs/动效检索记录.md",
+      "sha256": "d4c3d4e7c95aeb218c90f00f0511a7a951f98dbcd54c4f9bb44d9958365a5aa7"
+    },
+    {
+      "path": "docs/运行与部署手册.md",
+      "sha256": "51339e5da87bd54000dbcb3e23086b57057027eac0b2366ae1a45cd1b987565c"
+    },
+    {
+      "path": "发布包/20261114-模型超时与迭代记录/release.py",
+      "sha256": "740d4a67474181734bc24b62735fb6fa2f794464cd5b210bdc2076d06bb70365"
+    },
+    {
+      "path": "发布包/20261114-模型超时与迭代记录/stage_server.py",
+      "sha256": "e4013dc0e4397e89e5c7d4010b303ba573dad63bbe242b9d195f265fab4747de"
+    },
+    {
+      "path": "发布包/20261114-模型超时与迭代记录/pgcheck_server.py",
+      "sha256": "904c4fa36e628f081a6b51e1d0fabaa669960bef7b8cd8b67fef9c684903ddbf"
+    },
+    {
+      "path": "发布包/20261114-模型超时与迭代记录/publish_server.py",
+      "sha256": "3d58bf320c5c71c9b9a00558903c5843f2b170986cae03987e7527c525a02785"
+    },
+    {
+      "path": "docs/验收/20261114-模型超时与迭代记录/上线记录.md",
+      "sha256": "2581e24ad4e1a9260c7653b17931d7697895e6ecc2167f7be474f575ddaa4a84"
+    },
+    {
+      "path": "docs/验收/20261114-模型超时与迭代记录/故障调查.md",
+      "sha256": "99778d7cba8f1f8e2719efbc6694b9b792f06bab301dcb97dbcb67743db95328"
+    },
+    {
+      "path": "docs/验收/20261114-模型超时与迭代记录/独立验收最终结果.md",
+      "sha256": "0c6aa087826a9a6413491c0289f17536e3e4472db9050d0a7aca1a6fb5f9b5b4"
+    },
+    {
+      "path": "docs/验收/20261114-模型超时与迭代记录/后台自验.md",
+      "sha256": "aea3bb249579c2db23e517583c61bf8ff5c6700abe887ea69fa9dea10e2bc777"
+    },
+    {
+      "path": "docs/验收/20261114-模型超时与迭代记录/界面自验.md",
+      "sha256": "88507a48e1d9b8fe342a6651d46a4a51d33afc88a6c62b03e91310b8e7a32ed3"
+    },
+    {
+      "path": "docs/验收/20261114-模型超时与迭代记录/browser_timeout_history.cjs",
+      "sha256": "7af69cad0763b3793e6e7301964a1c4c056701ac092070d23e8614a1a0831cf6"
+    },
+    {
+      "path": "docs/验收/20261114-模型超时与迭代记录/browser_timeout_history.py",
+      "sha256": "282500ea349de20fede7850c62630e8150cd7ed2062168188883fe67ed1b55cb"
+    }
+  ]
+}

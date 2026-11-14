@@ -1,6 +1,6 @@
 from django.db.models import Count, IntegerField, OuterRef, Subquery, Value
 from django.db.models.functions import Coalesce
-from .models import Asset, Job, Project, TenantMember, Attempt, ProviderSetting, Wallet, live_media
+from .models import Asset, Job, Project, TenantMember, Attempt, ProviderSetting, Reservation, Wallet, live_media
 from .branding import BRAND_NAME, PUBLIC_MODEL_NAME, PUBLIC_MODEL_STATEMENT
 def iso(value): return value.isoformat() if value else None
 def public_recipe(value):
@@ -59,6 +59,15 @@ def job_data(j,admin=False):
     data["model"]=PUBLIC_MODEL_NAME
     data["model_statement"]=PUBLIC_MODEL_STATEMENT
     data["asset_original_url"]=f"/api/media/assets/{j.asset_id}/original"
+    # Explain old final-expiry records without changing task history or exposing IDs.
+    if j.status == "failed" and j.error_code == "unknown_expired":
+        attempt = j.current_attempt if j.current_attempt_id else None
+        status = attempt.http_status if attempt else None
+        released = Reservation.objects.filter(job=j, status="released").exists()
+        reason = (f"图像服务返回异常（HTTP {status}），本次未收到修图结果。"
+                  if status and 500 <= status <= 599 and not attempt.response_received_at
+                  else "结果核对期限内没有取得可交付的修图结果。")
+        data["failure_reason"] = reason + ("预占积分已释放，可重新确认报价后处理。" if released else "请核对积分记录后重新确认报价。")
     if not admin: data["recipe_snapshot"]=public_recipe(j.recipe_snapshot)
     if j.recipe_snapshot.get("cloud_quality"):
         data["cloud_quality"]=j.recipe_snapshot["cloud_quality"]

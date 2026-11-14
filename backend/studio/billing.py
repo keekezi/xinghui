@@ -26,6 +26,25 @@ from .models import (
 
 MAX_CREDITS = 10**12
 MAX_TOPUP_CENTS = 10_000_000
+RESULT_RECOVERY_GRACE = timedelta(minutes=15)
+
+
+def received_result_deadline(job, attempt):
+    """A receipt persisted before the original cutoff gets one fixed recovery window.
+
+    This does not move the job deadline or renew a reservation. The caller must
+    still restore and validate the existing image, and fence the current lease.
+    """
+    deadline = job.unknown_deadline
+    if (not deadline or job.status not in ("processing", "unknown")
+            or not attempt or attempt.status not in ("dispatched", "unknown")
+            or attempt.pk != job.current_attempt_id
+            or attempt.job_id != job.pk or not job.lease_token
+            or attempt.lease_token != job.lease_token or not attempt.dispatched_at
+            or not attempt.response_received_at or not attempt.checkpoint_path
+            or not attempt.dispatched_at <= attempt.response_received_at <= deadline):
+        return deadline
+    return deadline + RESULT_RECOVERY_GRACE
 
 
 class BillingError(Exception):
@@ -305,7 +324,7 @@ def reserve_job(job, actor=None):
 
 
 @_atomic_retry
-def settle_job(job, actor=None):
+def settle_job(job, actor=None, *, attempt_id=None, lease_token=None):
     """Caller must fence its current attempt and validate/store the candidate first."""
     wallet = _lock_wallet(job.tenant_id)
     current = _job_for_wallet(job, wallet)
@@ -323,7 +342,15 @@ def settle_job(job, actor=None):
     if current.deleted_at or current.asset.deleted_at or current.status in ("failed", "cancelled"):
         raise BillingError("JOB_CLOSED", "任务已关闭，不能再结算。")
     if current.unknown_deadline and current.unknown_deadline <= now:
-        raise BillingError("UNKNOWN_DEADLINE_PASSED", "结果核验期限已过，请释放预占积分。")
+        # Accept only the current persisted attempt/lease. A caller-provided
+        # timestamp, another job's receipt or an old lease cannot extend billing.
+        receipt = None
+        if (attempt_id and lease_token and attempt_id == current.current_attempt_id
+                and lease_token == current.lease_token):
+            receipt = Attempt.objects.filter(pk=attempt_id, job=current, lease_token=lease_token).first()
+        recovery_deadline = received_result_deadline(current, receipt)
+        if not recovery_deadline or recovery_deadline <= now:
+            raise BillingError("UNKNOWN_DEADLINE_PASSED", "结果核验期限已过，请释放预占积分。")
     allocations = list(reservation.allocations.select_related("lot").order_by("lot_id"))
     if sum(a.credits for a in allocations) != reservation.credits:
         raise BillingError("BALANCE_INCONSISTENT", "预占明细不完整，结算已撤销。")

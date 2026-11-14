@@ -313,6 +313,27 @@ def _cleanup_if_closed(job_id, attempt):
             shutil.rmtree(directory, ignore_errors=True)
 
 
+def _close_expired_result(job, attempt, now):
+    # Keep the original upstream diagnosis on Attempt. A final timeout must not
+    # turn a gateway HTTP 500 into an unexplained photo/size failure in the UI.
+    if attempt.http_status and attempt.http_status >= 500:
+        reason = f"图像服务返回 HTTP {attempt.http_status}，核对期内未取回可用结果"
+    elif attempt.error_code in ("provider_network_unknown", "provider_timeout"):
+        reason = "模型请求连接中断或超时，核对期内未取回可用结果"
+    else:
+        reason = "核对期内未取得完整的模型结果"
+    message = reason + "。积分已释放，可回项目重新提交。"
+    billing.release_job(job, reason=message)
+    Job.objects.filter(pk=job.pk).update(status="failed", finished_at=now,
+        lease_expires_at=None, error_code="unknown_expired", error_message=message)
+    fields = {"status": "unknown", "finished_at": now}
+    if not attempt.error_code:
+        fields.update(error_code="unknown_expired", safe_error_message=reason)
+    if attempt.actual_cost_cents is None:
+        fields["cost_source"] = "unknown"
+    Attempt.objects.filter(pk=attempt.pk).update(**fields)
+
+
 def _finalize(job_id, attempt_id, lease_token, result, provider):
     _record_metadata(attempt_id, result.metadata, received=True)
     job = Job.objects.select_related("asset", "project").get(pk=job_id)
@@ -355,14 +376,9 @@ def _finalize(job_id, attempt_id, lease_token, result, provider):
                 error_message="任务已关闭，模型迟到结果已清理")
             Attempt.objects.filter(pk=attempt_id, lease_token=lease_token).update(
                 status="succeeded", finished_at=now, error_code="late_result_discarded")
-        elif current.unknown_deadline and current.unknown_deadline <= now:
-            billing.release_job(current, reason="模型结果超过核对期限")
-            Job.objects.filter(pk=job_id).update(status="failed", finished_at=now,
-                lease_expires_at=None, error_code="unknown_expired",
-                error_message="模型结果超过核对期限，积分已释放")
-            Attempt.objects.filter(pk=attempt_id, lease_token=lease_token).update(
-                status="unknown", finished_at=now)
-            Attempt.objects.filter(pk=attempt_id, actual_cost_cents__isnull=True).update(cost_source="unknown")
+        elif (current.unknown_deadline
+                and billing.received_result_deadline(current, attempt) <= now):
+            _close_expired_result(current, attempt, now)
         elif current.lease_expires_at and current.lease_expires_at > now:
             changed = Job.objects.filter(pk=job_id, lease_token=lease_token,
                 current_attempt_id=attempt_id, status__in=ACTIVE, deleted_at__isnull=True).update(progress=95)
@@ -382,7 +398,7 @@ def _finalize(job_id, attempt_id, lease_token, result, provider):
                     warning=quality["message"]+"。已恢复处理底图，请人工复核；本次未扣积分。"
                     billing.release_job(current,reason=warning)
                 else:
-                    billing.settle_job(current)
+                    billing.settle_job(current, attempt_id=attempt_id, lease_token=lease_token)
                 Job.objects.filter(pk=job_id, lease_token=lease_token).update(
                     status="succeeded", output=_relative(output), output_thumbnail=_relative(thumbnail),
                     output_width=info.width, output_height=info.height,
@@ -495,11 +511,14 @@ def recover_stale_jobs(*, should_stop=None) -> dict:
                 if job.status not in ACTIVE:
                     continue
                 now = timezone.now()
+                attempt = job.current_attempt
+                checkpoint = private_path(attempt.checkpoint_path) if attempt and attempt.checkpoint_path else None
+                exists = bool(checkpoint and (checkpoint.is_file() or (checkpoint.parent / "response-image.bin").is_file()))
+                effective_deadline = billing.received_result_deadline(job, attempt) if exists else job.unknown_deadline
                 if (job.lease_expires_at and job.lease_expires_at > now and not job.deleted_at
-                        and not (job.unknown_deadline and job.unknown_deadline <= now)):
+                        and not (effective_deadline and effective_deadline <= now)):
                     continue
                 stats["checked"] += 1
-                attempt = job.current_attempt
                 if job.deleted_at or job.asset.deleted_at:
                     billing.release_job(job, reason="照片已删除")
                     Job.objects.filter(pk=job.pk).update(status="cancelled", finished_at=now,
@@ -520,21 +539,11 @@ def recover_stale_jobs(*, should_stop=None) -> dict:
                         stats["requeued"] += 1
                 else:
                     deadline = job.unknown_deadline or attempt.dispatched_at + timedelta(seconds=settings.IMAGE_UNKNOWN_TIMEOUT)
-                    if deadline <= now:
-                        billing.release_job(job, reason="模型结果超过核对期限")
-                        Job.objects.filter(pk=job.pk).update(status="failed", finished_at=now,
-                            lease_expires_at=None, error_code="unknown_expired",
-                            error_message="模型结果超过核对期限，积分已释放")
-                        fields = {"status": "unknown", "finished_at": now,
-                                  "error_code": "unknown_expired", "safe_error_message": "超过结果核对期限"}
-                        if attempt.actual_cost_cents is None:
-                            fields["cost_source"] = "unknown"
-                        Attempt.objects.filter(pk=attempt.pk).update(**fields)
+                    if (effective_deadline or deadline) <= now:
+                        _close_expired_result(job, attempt, now)
                         stats["expired"] += 1
                     else:
                         token = uuid.uuid4().hex
-                        checkpoint = private_path(attempt.checkpoint_path)
-                        exists = checkpoint.is_file() or (checkpoint.parent / "response-image.bin").is_file()
                         next_check = _lease_seconds() if exists else RECOVERY_INTERVAL
                         Job.objects.filter(pk=job.pk).update(status="unknown", lease_token=token,
                             lease_expires_at=now + timedelta(seconds=next_check), unknown_deadline=deadline,
