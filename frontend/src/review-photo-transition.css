@@ -1,9 +1,0 @@
-/* Motion Prompt #044 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#044
-   Camera kit: incoming image drawn over a fully opaque outgoing frame. */
-.review-film { position: relative; isolation: isolate; }
-.review-film-outgoing { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.review-film-incoming { position: relative; z-index: 1; }
-.review-film-incoming.is-loading { opacity: 0; }
-.review-film-incoming.is-dissolving { animation: reviewPhotoDissolve 1.5s cubic-bezier(.45,0,.55,1) both; }
-.review-film-loading { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 5px 10px; border-radius: 6px; background: #fff; color: #52617a; font-size: 11px; }
-@keyframes reviewPhotoDissolve { from { opacity: 0; } to { opacity: 1; } }

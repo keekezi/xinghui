@@ -1,0 +1,21 @@
+# 不进镜像构建上下文的东西。密钥（.env）绝不能进镜像。
+.env
+.env.*
+!.env.example
+.git
+**/node_modules
+tmp/
+# 网页上保存的模型配置（含密钥）
+data/
+dist-preview/
+apps/web/dist/
+apps/web/dist-esbuild/
+docs/
+reference/
+tests/
+**/__pycache__/
+*.log
+*.tsbuildinfo
+Dockerfile
+.dockerignore
+deploy/

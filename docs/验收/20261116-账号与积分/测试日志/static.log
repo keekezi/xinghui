@@ -1,0 +1,50 @@
+构建 esbuild 备用产物…
+已生成 D:\龙虾工作文档\agents\coder\星绘美学版\apps\web\dist-esbuild（index.html、assets/app-21d7b00798.js 1829 KB、assets/app-c6962c0314.css 317 KB、samples/sample.jpg），159 ms
+
+文件、类型、缓存
+  ✓ / → index.html：text/html; charset=utf-8
+  ✓ index.html：Cache-Control no-cache：no-cache
+  ✓ 带哈希的 JS：200、类型、内容一致：text/javascript; charset=utf-8
+  ✓ /assets/*：一年 + immutable：public, max-age=31536000, immutable
+  ✓ CSS 类型：text/css; charset=utf-8
+  ✓ 示例照片：image/jpeg、缓存一小时、不压缩：{"ct":"image/jpeg","cc":"public, max-age=3600"}
+
+gzip、ETag、HEAD
+  ✓ JS 按 Accept-Encoding gzip：1829 KB → 508 KB，解压后一致，Vary: Accept-Encoding
+  ✓ 不带 Accept-Encoding 时不压缩
+  ✓ ETag 命中 → 304 无正文：{"etag":"\"fgmtVAtIaJGI1LUgs207\"","status":304}
+  ✓ HEAD：200、无正文、Content-Length 与 GET 一致：1872782
+
+单页应用回退、404、405
+  ✓ 未知的非 /api 路径 → index.html：200
+  ✓ 缺了的 /assets 文件老实 404（不拿 HTML 冒充脚本）：404
+  ✓ 缺了的带扩展名文件 404：404
+  ✓ 静态路径只响应 GET/HEAD：POST → 405 + Allow：405
+  ✓ /api 下的未知路径仍是 API 的 404（不回退成页面）：404
+
+目录穿越
+  ✓ 21 种穿越写法都读不到 .env / 点文件：[]
+  ✓ 含 .. 或点文件的路径直接 404：/../.env 404  /../../.env 404  /%2e%2e/.env 404  /%2E%2E/%2E%2E/.env 404  /assets/../../.env 404  /assets/%2e%2e/%2e%2e/.env 404  /..%2f.env 404  /%2e%2e%2f.env 404  /assets/..%2f..%2f.env 404  /.env 404  /%2eenv 404  /%2e/.env 404  //../.env 404  /..\.env 404  /assets/..%5c..%5c.env 404  /.git/config 404  /%2e%2e/%2e%2e/%2e%2e/.env-static-test 404  /../../../tmp/.env-static-test 404  /%252e%252e/.env 404  /%00.env 404  /assets/%c0%ae%c0%ae/.env 404
+
+安全响应头
+  ✓ nosniff、Referrer-Policy no-referrer、COOP same-origin：{"xcto":"nosniff","rp":"no-referrer","coop":"same-origin"}
+  ✓ HTML 带 CSP（允许 blob: Worker 与图片，禁止 eval、object、被嵌入）：default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  ✓ 静态资源也带 nosniff
+  ✓ API 响应同样带安全头：200
+
+限流与日志
+  ✓ 30 个静态请求之后 /api/health 仍 200（静态请求不占 API 的桶，API 桶容量设为 3）：200
+  ✓ 静态请求每个一行 JSON，字段同 API（62 行，路径一律记成 (static)）
+  ✓ 日志里没有请求的具体路径（穿越尝试也不记原文）
+  ✓ XH_LOG_STATIC=0：不记静态请求，API 照记
+  ✓ 静态目录不存在：启动日志说明只提供 API，/ → 404：404
+
+CSP 之下完整跑一遍（Playwright）
+  ✓ 页面带着 CSP 打开
+  ✓ 分析 Worker（Blob URL）在 CSP 下正常建起来，没有退回主线程：{"mode":"worker","size":{"width":1200,"height":1600},"q":"full"}
+  ✓ 换风格、调强度正常：胶片
+  ✓ 导出 JPEG 正常（380 KB，示例人像_星绘.jpg）
+  ✓ 全程没有 CSP 违规、console 无 error：{"csp":[],"errors":[]}
+
+31 项通过，0 项未通过
+exit=0

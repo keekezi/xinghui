@@ -1,0 +1,113 @@
+
+> xinghui-aesthetic@0.4.0 test:settings
+> node tests/e2e/run-settings.cjs
+
+构建前端（vite build → tmp/settings-e2e/dist）
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+设置窗口
+  ✓ window.__xhShell 上有 openSettings / openAiGen
+  ✓ 看到两张生图卡（主用、备用）
+  ✓ 备用卡默认名是「Seedream（备用）」
+  ✓ 打开后焦点在窗口里
+  ✓ 已存的密钥只显示末四位：已保存，末四位 ••••abcd
+  ✓ 密钥输入框是空的（浏览器拿不到密钥）
+  ✓ 没有改动时「保存」是灰的
+  ✓ 页脚只显示配置文件名，不显示服务器上的完整路径：配置文件：config.json，保存在服务器上。
+  ✓ 完整路径在悬停提示（title）里
+  ✓ 备用没配好时「自动换备用」置灰并说明原因：备用还没有填密钥，配好并启用后才能打开。
+  ✓ 改了以后底栏提示有未保存的改动
+  ✓ 保存的补丁只含改动的字段、不带密钥：{"image":{"providers":[{"id":"primary","model":"gpt-image-2"}]}}
+  ✓ 保存后表单回到「没有改动」
+  ✓ 保存后底栏写「已保存，立即生效」
+  ✓ 同时弹出提示条 toast
+  ✓ 测试连接显示连通、耗时、模型在列表里：连通，用时 137 毫秒。上游的模型列表里有「gpt-image-2」。
+  ✓ 测试后模型名有候选列表
+  ✓ 测试请求带对了 target / providerId
+  ✓ 有未保存改动时按钮变成「保存并测试」
+  ✓ 先保存了改动，再发的测试
+  ✓ 模型不在上游列表里时如实说明
+  ✓ 接口地址不是 http(s) 开头时报错
+  ✓ 生图超时小于 10 秒时报错
+  ✓ 有校验错误时不提交
+  ✓ 「放弃改动」恢复成服务器上的值
+  ✓ 备用卡的补丁带新密钥和改动字段：{"image":{"providers":[{"id":"backup","key":"sk-seedream-9z8y","base":"https://ark.example/api/v3","model":"doubao-seedream-4-0","enabled":true}]}}
+  ✓ 保存后密钥框清空，只显示末四位
+  ✓ 备用配好后「自动换备用」可以打开
+  ✓ 主用模型、自动切换的补丁：{"image":{"active":"backup","fallback":true}}
+  ✓ bad_config 的中文说明显示在备用卡上
+  ✓ 清除密钥先问一次，还没有变成改动
+  ✓ 清除密钥的补丁是 key: null：{"image":{"providers":[{"id":"backup","key":null}]}}
+  ✓ 视觉模型的测试连接
+  ✓ 有未保存改动时按 Esc 先确认
+  ✓ 再按 Esc 收起确认，窗口还在
+  ✓ 点遮罩同样先确认
+  ✓ 按 45 次 Tab，焦点一直在窗口里
+  ✓ 选「影楼」后 documentElement.dataset.theme = studio
+  ✓ 切到外观再回来，没保存的改动还在
+  ✓ 选「暗房」后切回 darkroom
+  ✓ 关于：版本、在线、生图已配置：版本 9.9.9-e2e 状态 在线 生图 已配置 当前主用模型 Seedream（备用） doubao-seedream-4-0 备用模型 主用模型 gpt-image-2.6-sunburst 已就绪，主用失败时自动顶上 AI 微调 没
+  ✓ 关于：隐私说明
+  ✓ 没有改动时 Esc 直接关闭
+  ✓ 服务端要令牌时出现「管理令牌」输入框
+  ✓ 焦点直接落在令牌输入框
+  ✓ 令牌是密码框
+  ✓ 点眼睛可以显示
+  ✓ 令牌错了：留在输入框并说明不对
+  ✓ 令牌对了以后进到表单
+  ✓ 没开放网页配置时说明怎么开（XH_ADMIN_TOKEN）
+  ✓ 「重试」能重新读到配置
+
+AI 生图面板
+  ✓ 没有照片时提示先打开一张照片
+  ✓ 照片就绪后能打开面板（顶栏的「AI 生图」按钮）
+  ✓ 一键方案不少于 12 个：14
+  ✓ 没写要求、没勾同意时「开始生成」是灰的
+  ✓ 点方案填入提示词（含保持五官与构图）
+  ✓ 证件照可以选底色
+  ✓ 没勾同意不能生成
+  ✓ 没勾同意时 Ctrl+Enter 也不会发出照片
+  ✓ 比例只读显示「与原片一致」和原片像素：与原片一致（约 3:4） 原片 1280 × 1707
+  ✓ 知情同意写明照片会发出去
+  ✓ 知情同意整段可见：在底栏里、按钮上方，最后一行没被遮住：{"inFoot":true,"aboveButtons":true,"inPanel":true,"lastLineOnTop":true,"box":[675,773],"viewport":[1440,900]}
+  ✓ 1K 档的预估尺寸按模型原生面积和原片比例算：成片约 1086 × 1448 像素：用模型原生的尺寸（约 157 万像素，按原片比例），不放大，实际以模型给出的为准。
+  ✓ 勾选同意后可以生成
+  ✓ 生成中有进度态（已等秒数、预期时长、取消）
+  ✓ 发给服务端的请求：consent、JPEG、档位、提示词
+  ✓ 请求里的比例是原片的真实宽高：{"w":1280,"h":1707}
+  ✓ 发出去的图长边不超过 2048：1280 × 1707
+  ✓ 成片比例与原片一致（假上游多给的 3 像素被裁掉）：成片 240 × 320，原片 1280 × 1707
+  ✓ 结果标注尺寸、模型、是否放大：第 1 张 240 × 320 像素 模型 主用模型gpt-image-2.6-sunburst 用时 1.0 秒 尺寸 240 × 320（模型原生 243 × 320，没有放大） 人物面部可能和原片有细微出入，交付前请对照检查。 下载 PNG 再来一张 改要求
+  ✓ AI 生图成功一次：用量流水里多一条，来源标着 aigen：[{"status":"ok","source":"aigen","tier":"1k","model":"gpt-image-2.6-sunburst","units":1,"errorCode":null}]
+  ✓ 下载的文件名：客片01-AI生图-1K.png
+  ✓ 下载的是 PNG
+  ✓ 可以切到分屏对比
+  ✓ 分屏线可以拖动：30%
+  ✓ 2K 档的说明写明由本机放大
+  ✓ 同一张照片的多次结果排成缩略图
+  ✓ 2K 结果如实写「模型原生…，已在本机放大到…」：第 2 张 1536 × 2048 像素 模型 主用模型gpt-image-2.6-sunburst 用时 1.0 秒 尺寸 模型原生 243 × 320，已在本机放大到 1536 × 2048 人物面部可能和原片有细微出入，交付前请对照检查。 下载 PNG 再来一张 改要求
+  ✓ 2K 的下载文件名：客片01-AI生图-2K.png
+  ✓ 点缩略图可以切回第 1 张
+  ✓ 生成中按 Esc 先问是否取消
+  ✓ 选「继续等」后还在生成
+  ✓ 取消后回到可生成状态，不报错
+  ✓ 取消真的断开了请求：请求已到服务端，被中断
+  ✓ 取消不影响已有的结果
+  ✓ 失败时给出原因和「再试一次」
+  ✓ AI 生图失败一次：流水里记一条失败（带错误码，不计点数）：["ok:","ok:","cancelled:","failed:upstream_error"]
+  ✓ 这几条流水的来源都是 aigen
+  ✓ 「再试一次」成功后错误消失
+  ✓ 重新打开后上一次的结果已清空
+  ✓ 同意和要求在本次会话里记住
+  ✓ 窄屏下生成按钮看得见
+  ✓ 生图没配置时不能生成，并提示去设置
+  ✓ 「去设置」打开设置窗口的「模型与密钥」
+  ✓ 关掉设置后 AI 生图面板还在（Esc 只关最上面一层）
+  ✓ 从设置回来后重新检查，提示消失
+  ✓ 全程没有页面报错
+
+全部通过

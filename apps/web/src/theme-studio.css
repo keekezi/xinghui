@@ -1,0 +1,174 @@
+/* 「影楼」外观：参考旧版星绘（影楼一键 P 图）的明亮工作台——浅灰底、蓝色主色、橙色点缀、大圆角白卡片。
+   这里只做两件事：
+   1. 把 tokens.css 的变量换成明亮的一套（各组件引用变量，自动跟着变）；
+   2. 修图工作台的布局换成卡片式：风格栏移到左侧成一张卡片，看片台、底栏都是白卡片。
+   功能与「暗房」完全相同。配色是按旧版的气质重新定的，没有搬旧版的样式文件。 */
+:root[data-theme="studio"] {
+  color-scheme: light;
+  --stage: #eef1f6;
+  --bg: #f7f8fb;
+  --surface: #ffffff;
+  --raised: #f3f5f9;
+  --line: #e2e6ed;
+  --line-strong: #cfd6e2;
+  --text: #1c2333;
+  --text-2: #4d586c;
+  --text-3: #6d788c;
+  --accent: #3b64e8;
+  --accent-strong: #2f55cc;
+  --accent-soft: rgba(59, 100, 232, 0.1);
+  --accent-ink: #ffffff;
+  --accent-2: #ff5a2c;
+  --danger: #c8443f;
+  --ok: #208566;
+
+  --panel: rgba(255, 255, 255, 0.98);
+  --scrim: rgba(28, 35, 51, 0.32);
+  --shadow-card: 0 1px 2px rgba(28, 35, 51, 0.05), 0 4px 14px rgba(28, 35, 51, 0.05);
+  --shadow-pop: 0 24px 60px rgba(28, 35, 51, 0.18), 0 2px 8px rgba(28, 35, 51, 0.06);
+  --hover-line: #a9b8e6;
+  --accent-glow: rgba(59, 100, 232, 0.26);
+  --thumb: #ffffff;
+
+  --font-ui: Inter, "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: Inter, "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif;
+
+  --r-control: 9px;
+  --r-card: 16px;
+  --rail-w: 128px;
+  --bar-h: 64px;
+}
+
+[data-theme="studio"] body { -webkit-font-smoothing: auto; }
+[data-theme="studio"] kbd { background: var(--raised); }
+
+/* ———————————————— 骨架：顶栏白底，风格栏在左 ———————————————— */
+[data-theme="studio"] .app {
+  background: var(--bg);
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 56px minmax(0, 1fr) auto auto;
+}
+[data-theme="studio"] .top { background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: 0 1px 0 rgba(28, 35, 51, 0.02); }
+[data-theme="studio"] .views { background: var(--raised); }
+[data-theme="studio"] .views-thumb { background: var(--surface); box-shadow: var(--shadow-card); }
+[data-theme="studio"] .views button.is-on { color: var(--accent); }
+[data-theme="studio"] .xl-word { font-weight: 700; letter-spacing: 0.06em; }
+
+/* ———————————————— 按钮：圆角矩形，主按钮蓝色，导出用橙色点缀 ———————————————— */
+[data-theme="studio"] .btn { height: 36px; border-radius: 10px; background: var(--surface); box-shadow: 0 1px 2px rgba(28, 35, 51, 0.05); font-weight: 600; }
+[data-theme="studio"] .btn:hover:not(:disabled) { border-color: var(--hover-line); box-shadow: 0 6px 16px rgba(28, 35, 51, 0.1); }
+[data-theme="studio"] .btn:disabled { opacity: 0.48; }
+[data-theme="studio"] .btn-primary { background: var(--accent); box-shadow: 0 3px 8px rgba(59, 100, 232, 0.2); letter-spacing: 0; }
+[data-theme="studio"] .btn-primary:hover:not(:disabled) { background: var(--accent-strong); box-shadow: 0 6px 16px var(--accent-glow); }
+[data-theme="studio"] .btn-quiet { background: none; box-shadow: none; }
+[data-theme="studio"] .btn-quiet:hover:not(:disabled) { background: var(--raised); box-shadow: none; }
+[data-theme="studio"] .top-export { background: var(--accent-2); box-shadow: 0 3px 8px rgba(255, 90, 44, 0.22); }
+[data-theme="studio"] .top-export:hover:not(:disabled) { background: #f04a1c; box-shadow: 0 6px 16px rgba(255, 90, 44, 0.3); }
+[data-theme="studio"] .ripple { background: rgba(59, 100, 232, 0.18); }
+[data-theme="studio"] .btn-primary .ripple { background: rgba(255, 255, 255, 0.4); }
+
+/* ———————————————— 看片台：白卡片里一块中性浅灰的看片区 ———————————————— */
+[data-theme="studio"] .stage {
+  grid-column: 2; margin: 14px 14px 0 0; background: var(--stage);
+  border: 1px solid var(--line); box-shadow: var(--shadow-card);
+}
+[data-theme="studio"] .app.is-empty .stage { margin: 14px; background: var(--surface); }
+[data-theme="studio"] .frame { border-radius: 6px; box-shadow: 0 0 0 1px rgba(28, 35, 51, 0.06), 0 22px 50px -12px rgba(28, 35, 51, 0.28), 0 6px 16px rgba(28, 35, 51, 0.1); }
+[data-theme="studio"] .dot-on { box-shadow: 0 0 0 3px var(--accent-soft); }
+[data-theme="studio"] .ai-mark:hover, [data-theme="studio"] .ai-mark.is-open { border-color: var(--hover-line); }
+[data-theme="studio"] .ai-pop { box-shadow: var(--shadow-pop); }
+[data-theme="studio"] .drop-veil {
+  background: rgba(247, 248, 251, 0.86);
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 80px rgba(59, 100, 232, 0.12);
+  color: var(--accent); font-weight: 700; letter-spacing: 0.08em;
+}
+[data-theme="studio"] .sweep { mix-blend-mode: normal; background: linear-gradient(104deg, transparent 42%, rgba(255, 255, 255, 0.2) 46%, rgba(255, 255, 255, 0.7) 50%, rgba(255, 255, 255, 0.2) 54%, transparent 58%); }
+
+/* 空状态 */
+[data-theme="studio"] .empty-title { font-weight: 720; letter-spacing: -0.02em; text-indent: 0; font-size: 30px; }
+[data-theme="studio"] .empty-steps { letter-spacing: 0.02em; font-size: 13px; }
+[data-theme="studio"] .empty-steps b { border-color: transparent; background: var(--accent-soft); color: var(--accent); font-weight: 700; width: 22px; height: 22px; }
+
+/* ———————————————— 风格栏：左侧一张卡片 ———————————————— */
+[data-theme="studio"] .rail { grid-column: 1; }
+[data-theme="studio"] .app:not(.is-empty) .rail { margin: 14px 12px 0 14px; width: var(--rail-w); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+[data-theme="studio"] .rail-list { --item: 124px; padding: 10px 8px; }
+[data-theme="studio"] .rail-hl { top: 10px; background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 12px; }
+[data-theme="studio"] .look-thumb { width: 88px; height: 84px; border-radius: 9px; opacity: 0.85; }
+[data-theme="studio"] .look:hover .look-thumb { box-shadow: 0 10px 20px rgba(28, 35, 51, 0.18); opacity: 1; }
+[data-theme="studio"] .look.is-on .look-thumb { box-shadow: 0 6px 14px rgba(28, 35, 51, 0.16); }
+[data-theme="studio"] .look-name { letter-spacing: 0.06em; text-indent: 0; font-weight: 600; }
+[data-theme="studio"] .look.is-on { color: var(--accent); }
+
+/* ———————————————— 胶片条、底栏 ———————————————— */
+[data-theme="studio"] .strip { grid-column: 2; margin: 0 14px 0 0; }
+[data-theme="studio"] .strip-hl { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+[data-theme="studio"] .strip-thumb { opacity: 0.8; box-shadow: 0 1px 4px rgba(28, 35, 51, 0.14); }
+[data-theme="studio"] .strip-cell:hover .strip-thumb { box-shadow: 0 6px 14px rgba(28, 35, 51, 0.2); }
+[data-theme="studio"] .strip-cell.is-on .strip-thumb { box-shadow: 0 4px 12px rgba(28, 35, 51, 0.2); }
+[data-theme="studio"] .bar { padding: 0 14px; }
+[data-theme="studio"] .app.is-ready .bar > * { position: relative; }
+[data-theme="studio"] .bar-label { letter-spacing: 0.02em; font-weight: 600; color: var(--text-2); }
+[data-theme="studio"] .bar-value { font-weight: 700; color: var(--accent); }
+[data-theme="studio"] .person-check { box-shadow: none; }
+[data-theme="studio"] .person.is-on .person-check { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* ———————————————— 滑杆：粗一点的轨道，蓝色 ———————————————— */
+[data-theme="studio"] .slider::-webkit-slider-runnable-track { height: 4px; }
+[data-theme="studio"] .slider::-moz-range-track { height: 4px; }
+[data-theme="studio"] .slider::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6px; box-shadow: 0 0 0 1.5px var(--accent), 0 2px 6px rgba(28, 35, 51, 0.2); }
+[data-theme="studio"] .slider::-moz-range-thumb { box-shadow: 0 0 0 1.5px var(--accent), 0 2px 6px rgba(28, 35, 51, 0.2); }
+[data-theme="studio"] .slider:hover::-webkit-slider-thumb { box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 7px var(--accent-soft), 0 2px 6px rgba(28, 35, 51, 0.2); }
+[data-theme="studio"] .slider:active::-webkit-slider-thumb { box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 10px var(--accent-soft), 0 2px 6px rgba(28, 35, 51, 0.2); }
+/* 禁用的滑杆在浅底上也要看得见 */
+[data-theme="studio"] .slider:disabled { opacity: 0.6; }
+[data-theme="studio"] .slider:disabled::-webkit-slider-runnable-track { background: var(--line-strong); }
+[data-theme="studio"] .slider:disabled::-webkit-slider-thumb { box-shadow: 0 0 0 1.5px var(--line-strong); }
+
+/* ———————————————— 浮层 ———————————————— */
+[data-theme="studio"] .panel-head h2 { letter-spacing: 0; font-weight: 700; font-size: 17px; }
+[data-theme="studio"] .drawer { top: 56px; background: var(--panel); border-left: 1px solid var(--line); box-shadow: -18px 0 50px rgba(28, 35, 51, 0.12); }
+[data-theme="studio"] .adj-name { letter-spacing: 0.02em; font-weight: 600; }
+[data-theme="studio"] .sheet { right: 16px; background: var(--panel); border-color: var(--line); box-shadow: var(--shadow-pop); }
+[data-theme="studio"] .sheet-look b { letter-spacing: 0.02em; font-weight: 700; }
+[data-theme="studio"] .sheet-list b { letter-spacing: 0; font-weight: 600; }
+[data-theme="studio"] .scrim { background: var(--scrim); }
+[data-theme="studio"] .palette, [data-theme="studio"] .export { background: var(--panel); border-color: var(--line); box-shadow: var(--shadow-pop); border-radius: 16px; }
+[data-theme="studio"] .export-name { background: var(--raised); }
+[data-theme="studio"] .export-progress { background: var(--accent-strong); }
+[data-theme="studio"] .is-batch .export-progress { background: #fff; }
+[data-theme="studio"] .seg { background: var(--raised); border-radius: 10px; }
+[data-theme="studio"] .seg-thumb { background: var(--surface); box-shadow: 0 1px 3px rgba(28, 35, 51, 0.12); border-radius: 8px; }
+[data-theme="studio"] .seg button.is-on { color: var(--accent); font-weight: 600; }
+[data-theme="studio"] .toast { background: #1c2333; color: #fff; border-color: transparent; box-shadow: 0 14px 34px rgba(28, 35, 51, 0.3); }
+[data-theme="studio"] .toast-act { color: #ffb59c; }
+[data-theme="studio"] .toast-act:hover { background: rgba(255, 255, 255, 0.12); }
+[data-theme="studio"] .x:hover { background: var(--raised); }
+
+/* ———————————————— 开场：浅底（B 版标志自带彩色方块，不再垫深色圆） ———————————————— */
+[data-theme="studio"] .intro { background: radial-gradient(60% 50% at 50% 44%, #ffffff, var(--bg) 75%); }
+[data-theme="studio"] .intro-word { font-weight: 760; letter-spacing: 0.3em; text-indent: 0.3em; }
+[data-theme="studio"] .intro-tag { color: var(--accent-2); font-weight: 600; }
+
+/* ———————————————— 窄屏 ———————————————— */
+@media (max-width: 760px) {
+  [data-theme="studio"] .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px minmax(0, 1fr) auto auto auto; }
+  [data-theme="studio"] .stage, [data-theme="studio"] .strip { grid-column: 1; margin: 8px 8px 0; }
+  [data-theme="studio"] .rail { grid-column: 1; grid-row: 4; }
+  [data-theme="studio"] .app:not(.is-empty) .rail { margin: 8px 8px 0; width: auto !important; height: 104px; }
+  [data-theme="studio"] .rail-list { --item: 88px; padding: 8px 0 0; }
+  [data-theme="studio"] .rail-hl { top: 8px; }
+  [data-theme="studio"] .look-thumb { width: 64px; height: 56px; }
+}
+
+/* ———————————————— 模型修图的布局钩子（影楼）：栏在左、白卡片；组件样式在 mretouch/stage.css ———————————————— */
+[data-theme="studio"] .top-refine { background: var(--surface); }
+[data-theme="studio"] .top-refine.is-on { background: var(--accent-soft); }
+[data-theme="studio"] .rail-mode .mr-mode { padding: 10px 8px 4px; }
+[data-theme="studio"] .app.mode-model .stage { grid-column: 2; margin: 14px 14px 0 0; }
+[data-theme="studio"] .app.mode-model .strip { grid-column: 2; }
+[data-theme="studio"] .empty-gpu { background: var(--accent-soft); border-color: transparent; color: var(--text); }
+@media (max-width: 760px) {
+  [data-theme="studio"] .app.mode-model .stage, [data-theme="studio"] .app.mode-model .strip { grid-column: 1; margin: 8px 8px 0; }
+  [data-theme="studio"] .app.mode-local:not(.is-empty) .rail { height: 140px; }
+}

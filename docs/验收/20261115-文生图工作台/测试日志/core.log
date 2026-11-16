@@ -1,0 +1,222 @@
+
+> xinghui-aesthetic@0.4.0 test:t2i-core
+> node tests/txt2img/run-core.cjs
+
+
+【画幅预设 presets.ts】
+  ✓ 预设 id 不重复：24 项
+  ✓ 8 个基础比例 + 16 个平台尺寸
+  ✓ 基础八项的 id 与提示词库的 RatioId 一致
+  ✓ 所有预设的长短边之比不超过服务端上限 3
+  ✓ 平台像素与自己的比例吻合（1% 内）
+  ✓ presetOf 找不到时返回 1:1
+  ✓ presetOf 按 id 取到小红书封面 1242×1660
+  ✓ 1:1 的平台尺寸有 800×800、1080×1080，没有 750×1000
+  ✓ 3:4 的平台尺寸有 750×1000、1242×1660，没有 800×800
+  ✓ 非法比例返回空
+  ✓ ratioText
+  ✓ 四个分组
+  ✓ 店铺横幅和易拉宝标了 extreme
+
+【提示词拼装 compose.ts】
+  ✓ PROMPT_MAX 与服务端一致（4000）
+  ✓ varKeys 按出现顺序去重，支持中文变量名
+  ✓ JSON 片段、空花括号、带空格的、超长的不算变量
+  ✓ syncVarDefs 补上新变量、去掉不用的、保留原定义
+  ✓ syncVarDefs 没变化时返回原数组
+  ✓ fillVars：填了用填的（去空格），没填没默认值原样留
+  ✓ fillVars：没填用默认值
+  ✓ fillVars：只填空格等于没填
+  ✓ fillVars 不会取到对象原型上的东西
+  ✓ fillVars：模板写「一瓶{product}」、填的值自带「一瓶」时不重复
+  ✓ fillVars：值自带别的数量词时用值里的
+  ✓ fillVars：值不带数量词时模板里的数量词照留
+  ✓ fillVars：默认值自带数量词也一样处理
+  ✓ fillVars：前面不是数量短语就不动
+  ✓ finalPrompt：修饰词用「，」接在末尾，重复的不接，首尾标点理顺：一杯咖啡，柔和的窗光，俯拍视角
+  ✓ finalPrompt：正文为空时只有修饰词
+  ✓ finalPrompt：正文里已有的修饰词不再接
+  ✓ finalPrompt：overrideVars 盖过草稿里的值
+  ✓ expandDraft：批量 3 行有效值 → 3 份（空行跳过）
+  ✓ expandDraft：画幅、档位、反向词带进每一份，refId 留空
+  ✓ expandDraft：source 里记着这一行的变量值和模板来源
+  ✓ finalPrompt：开着批量时预览取第一行
+  ✓ expandDraft：批量变量不在正文里时当作没开批量
+  ✓ expandDraft：正文里已经不用的变量值不带进快照
+  ✓ draftProblem：空草稿
+  ✓ draftProblem：正常草稿通过
+  ✓ draftProblem：只有修饰词也能出
+  ✓ draftProblem：变量没填也没默认值
+  ✓ draftProblem：超过 4000 字
+  ✓ draftProblem：正好 4000 字通过
+  ✓ draftProblem：按填完变量后的长度算
+  ✓ draftProblem：批量没有值
+  ✓ draftProblem：反向词超长
+  ✓ draftProblem：张数越界
+  ✓ tokenize：切段后拼回原文，变量段带 key
+  ✓ tokenize：空串与只有变量
+
+【ZIP zip.ts】
+  ✓ crc32("123456789") = CBF43926
+  ✓ crc32(空) = 0
+  ✓ crc32 与 Node zlib 的结果一致（10 万字节）
+  ✓ crc32 分段接着算，结果相同
+  ✓ makeZip 返回 application/zip
+  ✓ 结尾记录签名
+  ✓ 文件数与中央目录位置正确
+  ✓ 每个文件：存储方式、UTF-8 标志（第 11 位）、文件名、CRC、内容，中央目录与本地文件头一致
+  ✓ DOS 日期时间正确
+  ✓ 系统的 tar 能列出包里的文件：4 个
+  ✓ makeZip → readZip 往返：文件名与内容一致
+  ✓ readZip(verify)：内容被改过时报「校验对不上」
+  ✓ readZip 不带 verify 时不核对内容
+  ✓ readZip：截断的包报「读不了」
+  ✓ readZip：不是 ZIP 的文件报「读不了」
+  ✓ 空包能写能读
+  ✓ makeZip：包内重名报错
+  ✓ makeZip：带 .. 的路径报错
+  ✓ makeZip：空文件名报错
+  ✓ makeZip：单个文件超过 4 GB 报错，不出坏包
+  ✓ makeZip：整包超过 4 GB 报错
+  ✓ makeZip：文件数超过 65535 报错
+
+【用量 usage.ts】
+  ✓ dayKeyOf 按本地日期，跨零点换天
+  ✓ addEntry：成功计入档位、点数、备用、耗时；失败和取消只计次数
+  ✓ addEntry 不改传入的对象
+  ✓ addEntry：汇总缺字段（旧数据）也能加
+  ✓ daysFromLedger：按天汇总，旧的在前
+  ✓ totalsOf：累计数字对得上，没记录的天不算天数
+  ✓ fillRecent：最近 7 天，缺的天补零，旧的在前
+  ✓ fillRecent：跨月往前数 30 天
+  ✓ 计费口子：每张 1 点，额度恒通过
+
+【文件命名与 CSV exporter.ts】
+  ✓ 默认规则；标题里的 / : ? 换成 _：春季上新_新品_主图_第1版_20261115_0042
+  ✓ 没归档时 {项目} 写「未归档」
+  ✓ 全部占位符：20261115_140233_2048x2048_2K_白底主图
+  ✓ {档位} 按导出像素算
+  ✓ 没用模板时 {模板} 写「手写」
+  ✓ 空规则退回「标题_序号」
+  ✓ 不认识的占位符原样保留
+  ✓ 同批重名依次加 -2、-3
+  ✓ 重名不分大小写（Windows、macOS 的文件系统不分）
+  ✓ 加序号后撞上别人的原名时继续往后数：x-2 / x / x-3
+  ✓ safeName：九种非法字符
+  ✓ safeName：去首尾的点和空格，空的给「未命名」
+  ✓ safeName：Windows 保留名前面加 _
+  ✓ safeName：换行和制表符变空格
+  ✓ safeName：最长 120 字
+  ✓ 九个占位符都有说明
+  ✓ csvCell：逗号、引号、换行
+  ✓ csvCell：= + - @ 开头的加单引号，Excel 不当公式
+  ✓ toCsv：UTF-8 BOM 开头，CRLF 换行
+  ✓ manifestCsv：表头 + 每张一行，含尺寸、是否放大、模型、时间
+  ✓ ledgerCsv：每次尝试一行，含时间、状态、档位、模型、耗时、来源：2026-11-15 14:02:33,失败,4K,0,m,p,是,12.3,upstream_timeout,j1,b1,文生图
+  ✓ ledgerCsv：修图里「AI 生图」的流水在「来源」一列标明：2026-11-15 14:02:33,成功,1K,1,m,p,否,17.3,,aigen-1,aigen,AI 生图
+
+【资产筛选与分组 assets.ts】
+  ✓ 全部：自动排除回收站，保持顺序
+  ✓ 回收站
+  ✓ 收藏（回收站里的收藏不算）
+  ✓ 未归档
+  ✓ 按项目
+  ✓ 按标签（多个标签都要有）
+  ✓ 按画幅
+  ✓ 按模板
+  ✓ 按日期范围
+  ✓ 按是否已下载
+  ✓ 搜索：标题、备注、标签、提示词，不分大小写
+  ✓ 搜索：多个词全部命中才算
+  ✓ 条件可叠加
+  ✓ 回收站里也能叠加条件
+  ✓ groupByDay：今天在前，旧的写「M月D日」
+  ✓ groupByDay：跨年的带年份
+  ✓ groupByDay：昨天
+  ✓ tagCounts：按数量倒序，回收站里的不算
+  ✓ slimCandidatesOf：30 天前、未收藏、未进回收站、还有底片
+
+【图片尺寸与元数据 imaging.ts】
+  ✓ sizeAtTier 1K：底片本身，不放大
+  ✓ sizeAtTier 2K / 4K：长边 2048 / 3840，标放大
+  ✓ sizeAtTier：竖图按比例
+  ✓ sizeAtTier：底片已经不小于这一档时用底片，不缩小
+  ✓ sizeForExport asset：用这张图生成时选的档位
+  ✓ sizeForExport px：平台像素，比底片大才标放大
+  ✓ tierLabelOf
+  ✓ PNG：iTXt 块插在 IHDR 之后，每块 CRC 正确：IHDR iTXt iTXt IDAT IEND
+  ✓ PNG：独立解析读回的文字与写入的一致（含中文和表情）
+  ✓ PNG：用文本工具能在文件里搜到提示词
+  ✓ PNG：原有的图像数据原样保留
+  ✓ PNG：readEmbeddedText 读回
+  ✓ 没有字段时原样返回
+  ✓ PNG：不是 PNG 的文件报错
+  ✓ 字段名不是英文时报错
+  ✓ JPEG：COM 段插在 APP0 之后
+  ✓ JPEG：超长文字拆成多段，段长合法，后面的数据原样保留：6 段
+  ✓ JPEG：readEmbeddedText 读回（多段接起来，中文不断字）
+  ✓ JPEG：不是 JPEG 的文件报错
+  ✓ metaFields：AI 生成标识始终有
+  ✓ metaFields：带提示词开关关掉时不写参数
+
+【localStorage 读写 prefs.ts】
+  ✓ 设置的 JSON 坏了：整体用默认值
+  ✓ 库偏好逐字段校验：去重、去掉类型不对的、历史最多 5 条
+  ✓ 默认设置与方案 3.3 一致
+  ✓ 默认草稿与方案一致
+  ✓ sanePrefs：越界的夹回范围，不认识的换默认
+  ✓ saneDraft：乱七八糟的输入整理成合法草稿
+  ✓ saneDraft：不是对象时给空草稿
+  ✓ nextSeq 递增并落盘
+  ✓ ensureSeqAtLeast 之后从更大的号接着来
+  ✓ ensureSeqAtLeast 不会把号调小
+  ✓ localStorage 里的号丢了，本次会话里也不重号
+  ✓ writeDraft 有防抖：刚写完还没落盘
+  ✓ 400ms 后落盘最后一次的内容，参考图不存
+  ✓ flushDraft 立刻落盘；readDraft 读回
+  ✓ localStorage 读写都抛错时不影响使用，读出默认值
+  ✓ 上次备份时间读写
+
+【备份的分卷与校验 backup.ts】
+  ✓ planVolumes：每卷不超过 800 MB，单张就超的自己占一卷
+  ✓ planVolumes：没有资产也出一卷（只带数据）
+  ✓ saneAsset：合法的元数据原样通过
+  ✓ saneAsset：id 不合法、缺参数、尺寸为 0 的丢掉
+  ✓ saneAsset：缺的字段补默认值
+
+【草稿与库偏好动作 state.ts】
+  ✓ setBody：手写的 {变量} 自动出现定义
+  ✓ setVar：填值；清空时删掉这个 key
+  ✓ setBody：变量删掉后定义同步去掉，批量变量跟着关
+  ✓ toggleModifier：按 text 开关
+  ✓ removeModifier
+  ✓ setCount 夹在 1–8
+  ✓ setPreset：不认识的 id 退回 1:1
+  ✓ applyTemplate：编辑器有手写内容时先弹确认
+  ✓ 用户取消：返回 false，手写内容还在
+  ✓ applyTemplate：覆盖正文、变量定义、变量值、反向词、画幅
+  ✓ applyTemplate：修饰词、档位、张数不动
+  ✓ applyTemplate：记入最近使用
+  ✓ 正文没被手改过时换模板不弹确认；最近使用新的在前
+  ✓ 最近使用最多 20 个
+  ✓ exportRecipe：JSON 里有全部参数，不含参考图
+  ✓ clearDraft：清空编辑器，画幅档位张数不动，提示条带「撤销」
+  ✓ 点撤销：内容回来
+  ✓ importRecipe：粘贴配方后全部参数还原
+  ✓ importRecipe：格式不对返回 false，草稿不动
+  ✓ toggleFavTemplate
+  ✓ addMyModifier：去空格、不重复、空的不存
+  ✓ removeMyModifier
+  ✓ rememberVars：每个变量名留最近 5 个，新的在前，重复的提到最前
+  ✓ 库偏好变化即写 localStorage
+  ✓ setPrefs：夹回范围并落盘
+  ✓ setUi 落盘
+  ✓ setTab、openDialog
+  ✓ toast：新的顶掉旧的，id 递增
+  ✓ askConfirm：上一个没答就又问时，上一个按取消算
+  ✓ countJobs：进行含正在入库的
+  ✓ estimateMs 取 prefs.avgMs
+  ✓ newId：15 位 36 进制，后要的字典序更大
+  ✓ isQuotaError、dbErrorText
+
+共 196 项，全部通过

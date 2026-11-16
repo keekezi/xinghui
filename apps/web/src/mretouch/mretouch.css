@@ -1,0 +1,51 @@
+/* 模型修图的共用样式：修图方式开关、把关色点。各包自己的样式写在 rail.css、stage.css。
+   只用变量；暗房在 :root，影楼在 [data-theme="studio"]。动效始终开启，不跟随「减少动态效果」。 */
+
+:root {
+  /* 黄点：现有变量里没有提醒色，这里补一个 */
+  --mr-warn: #e3b450;
+}
+[data-theme="studio"] {
+  --mr-warn: #c4870f;
+}
+
+/* ───── 修图方式开关 ───── */
+.mr-mode { display: grid; gap: 6px; padding: 10px 12px 8px; }
+.mr-mode-seg { min-width: 0; }
+.mr-mode .seg button:disabled { cursor: not-allowed; }
+.mr-mode-line {
+  margin: 0; font-size: var(--fs-caption); line-height: 1.5; color: var(--text-3);
+  animation: mr-line-in var(--t-base) var(--ease-out-cubic) both;
+}
+.mr-mode-why { color: var(--text-2); }
+@keyframes mr-line-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+
+[data-theme="studio"] .mr-mode { padding: 12px 14px 10px; }
+[data-theme="studio"] .mr-mode .seg { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+[data-theme="studio"] .mr-mode .seg button.is-on { color: var(--accent); font-weight: 600; }
+
+/* ───── 把关色点 ───── */
+.mr-dot { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-caption); color: var(--text-2); white-space: nowrap; }
+.mr-dot > i {
+  flex: none; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--text-3);
+  transition: background-color var(--t-base), box-shadow var(--t-base);
+}
+.mr-dot.is-consistent > i { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+.mr-dot.is-review > i { background: var(--mr-warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mr-warn) 22%, transparent); }
+.mr-dot.is-mismatch > i { background: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); animation: mr-dot-pulse 1.6s var(--ease-in-out-cubic) infinite; }
+.mr-dot.is-unknown > i { background: var(--text-3); }
+.mr-dot.is-na > i { display: none; }
+.mr-dot.is-na { color: var(--text-3); }
+/* 按要求改了脸型：中性色，不标红、不闪 */
+.mr-dot.is-reshape > i { background: var(--text-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-2) 18%, transparent); animation: none; }
+.mr-dot.is-mismatch .mr-dot-text { color: var(--danger); }
+.mr-dot.is-reshape .mr-dot-text { color: var(--text-2); }
+@keyframes mr-dot-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--danger) 8%, transparent); }
+}
+
+.mr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

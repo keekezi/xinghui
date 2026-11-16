@@ -1,0 +1,5 @@
+test:composer rc=0
+test:assets rc=0
+test:settings rc=0
+test:mretouch rc=0
+test:e2e rc=0

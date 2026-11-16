@@ -1,0 +1,27 @@
+{
+  "results": [
+    {
+      "ok": true,
+      "what": "三. 写「把脸修瘦，下巴尖一些」：提交可用，提示保脸自动关闭",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "what": "三. 改脸型的版本：保脸为关、展示模型原样",
+      "detail": "reshape=true keptKey=null show=raw 把关 consistent，耗时 23.4 秒"
+    },
+    {
+      "ok": true,
+      "what": "三. 把关徽标文案",
+      "detail": "与原片一致"
+    },
+    {
+      "ok": true,
+      "what": "全程没有页面报错",
+      "detail": ""
+    }
+  ],
+  "serverLog": [
+    "{\"t\":\"2026-11-15T09:15:36.793Z\",\"id\":\"d0e329f4\",\"method\":\"POST\",\"path\":\"/api/retouch\",\"status\":200,\"ms\":20396,\"bytesIn\":579579,\"bytesOut\":3647871,\"note\":\"ok ms=20373 provider=primary native=1086x1448 tier=1k rid=12a84aad\"}"
+  ]
+}

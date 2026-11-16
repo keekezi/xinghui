@@ -1,0 +1,11 @@
+解析：真解析器 heuristicParser（parse.ts）
+祛瑕：真祛瑕 detectSpots/healSpots（blemish.ts）
+尺寸 1280×1707
+创建会话 1996 ms（解码 47、解析 154、祛瑕 258、GPU 1455）
+单次渲染 中位 157.1 ms，最快 144.0 ms（SwiftShader 软件渲染，仅供参考）
+修图单 hasFace=true 祛瑕 3 保留痣 4 斑点总数 55 色块下降 0.342 纹理保留 0.948
+白平衡增益 0.948 / 1.006 / 1.091  皮肤中位亮度 0.227
+strength=0 与原片最大差 0/255（四个风格合计 0/255）
+导出缩小到长边 800：600×800
+输出 13 张图到 /Users/kezisama/coderkezi/星绘美学版/tmp/成片
+通过

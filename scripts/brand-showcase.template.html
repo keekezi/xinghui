@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星绘-image 标志 · 两版对比</title>
+<link rel="icon" type="image/svg+xml" href="{{FAV}}">
+<!-- 本页由 scripts/build-brand-svg.mjs 用 scripts/brand-showcase.template.html 生成，标志以 data URL 内嵌，双击即可打开。 -->
+<style>
+  :root { --ink: #1c2333; --ink2: #4d586c; --line: #e2e6ed; --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.7 var(--font); color: var(--ink); background: #f3f4f7; }
+  header { padding: 40px 48px 24px; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: 0.04em; }
+  h1 small { font-size: 14px; color: var(--ink2); font-weight: 400; margin-left: 10px; }
+  h2 { margin: 0 0 6px; font-size: 20px; }
+  h3 { margin: 18px 0 6px; font-size: 15px; }
+  p { margin: 4px 0; color: var(--ink2); }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 16px; cursor: pointer; }
+  button:hover { border-color: #a9b8e6; }
+  section { margin: 0 48px 28px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 28px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 16px; }
+  .stage { border-radius: 14px; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .dark { background: #0f0f0f; color: #ededed; }
+  .dark p { color: #a0a0a0; }
+  .light { background: #f7f8fb; border: 1px solid var(--line); }
+  .row { display: flex; align-items: flex-end; justify-content: center; gap: 22px; flex-wrap: wrap; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: inherit; opacity: 0.85; }
+  .cell img { display: block; }
+  .tab { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px 8px 0 0; font-size: 12px; }
+  .tab.d { background: #35363a; color: #e8eaed; }
+  .tab.l { background: #ffffff; color: #1f1f1f; border: 1px solid var(--line); border-bottom: 0; }
+  .wm { display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; }
+  .wm .cn { font-size: 18px; }
+  .dark .wm .cn { font-family: var(--serif); letter-spacing: 0.22em; font-weight: 500; color: #ededed; }
+  .dark .wm .dash { width: 10px; height: 1.5px; margin-right: 4px; background: linear-gradient(90deg, #f5c271, #ff4f9a); }
+  .dark .wm .en { font-size: 11px; font-weight: 600; letter-spacing: 0.26em; background: linear-gradient(90deg, #f5c271, #ff6fa8 45%, #a47bff 72%, #4cc9f0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .light .wm { background: #fff; border: 1px solid var(--line); }
+  .light .wm .cn { font-weight: 700; letter-spacing: 0.06em; }
+  .light .wm .dash { display: none; }
+  .light .wm .en { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: #fff; padding: 4px 7px 4px 8px; border-radius: 999px; background: linear-gradient(100deg, #3b64e8, #6a56f0 40%, #d04aa8 72%, #ff5a2c); }
+  .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 8px; }
+  ul { margin: 6px 0; padding-left: 20px; color: var(--ink2); }
+  li { margin: 3px 0; }
+  li b { color: var(--ink); }
+  .sw { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .sw span { display: inline-flex; align-items: center; gap: 6px; font: 12px ui-monospace, Consolas, monospace; padding: 4px 8px 4px 4px; border: 1px solid var(--line); border-radius: 8px; }
+  .sw i { width: 18px; height: 18px; border-radius: 5px; display: inline-block; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
+  td, th { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { color: var(--ink2); font-weight: 600; }
+  .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .pair, .notes, .vs { grid-template-columns: 1fr; } section { margin: 0 12px 20px; padding: 18px; } header { padding: 24px 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>星绘-image 标志<small>生图 + 修图 · 两套外观各一版 · 2026-11-15</small></h1>
+    <p>A 版「星核·二创」给暗房外观，B 版「像素星框」给影楼外观。所有标志都在动：入场一次，然后循环。</p>
+  </div>
+  <button type="button" onclick="replay()">重播入场动画</button>
+</header>
+
+<section>
+  <h2>两版总览</h2>
+  <p>各放在自己外观的底色上。大号用于开场（220 px）和修图台空状态（132 px）。</p>
+  <div class="pair">
+    <div class="stage dark">
+      <img src="{{A}}" width="240" height="240" alt="A 版大号">
+      <div class="wm"><img src="{{AM}}" width="30" height="30" alt=""><span class="cn">星绘</span><span class="dash"></span><span class="en">image</span></div>
+      <p>A 版「星核·二创」· 暗房外观（#0f0f0f 底）</p>
+    </div>
+    <div class="stage light">
+      <img src="{{B}}" width="240" height="240" alt="B 版大号">
+      <div class="wm"><img src="{{BM}}" width="30" height="30" alt=""><span class="cn">星绘</span><span class="dash"></span><span class="en">image</span></div>
+      <p>B 版「像素星框」· 影楼外观（#f7f8fb 底）</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>尺寸 × 底色</h2>
+  <p>每版在深、浅两种底上从大到小排开。28–64 px 用小号文件（线条加粗、去掉经纬和星尘、循环不超过 3 个）；16 / 32 px 是网站图标。A 版只用在暗房外观，浅底一栏仅作检查。</p>
+  <h3>A 版「星核·二创」</h3>
+  <div class="pair">
+    <div class="stage dark"><div class="row">
+      <div class="cell"><img src="{{A}}" width="220" height="220" alt="">220</div>
+      <div class="cell"><img src="{{A}}" width="132" height="132" alt="">132</div>
+      <div class="cell"><img src="{{AM}}" width="64" height="64" alt="">64 小号</div>
+      <div class="cell"><img src="{{AM}}" width="32" height="32" alt="">32</div>
+      <div class="cell"><img src="{{AM}}" width="28" height="28" alt="">28</div>
+    </div></div>
+    <div class="stage light"><div class="row">
+      <div class="cell"><img src="{{A}}" width="220" height="220" alt="">220</div>
+      <div class="cell"><img src="{{A}}" width="132" height="132" alt="">132</div>
+      <div class="cell"><img src="{{AM}}" width="64" height="64" alt="">64 小号</div>
+      <div class="cell"><img src="{{AM}}" width="32" height="32" alt="">32</div>
+      <div class="cell"><img src="{{AM}}" width="28" height="28" alt="">28</div>
+    </div></div>
+  </div>
+  <h3>B 版「像素星框」</h3>
+  <div class="pair">
+    <div class="stage dark"><div class="row">
+      <div class="cell"><img src="{{B}}" width="220" height="220" alt="">220</div>
+      <div class="cell"><img src="{{B}}" width="132" height="132" alt="">132</div>
+      <div class="cell"><img src="{{BM}}" width="64" height="64" alt="">64 小号</div>
+      <div class="cell"><img src="{{BM}}" width="32" height="32" alt="">32</div>
+      <div class="cell"><img src="{{BM}}" width="28" height="28" alt="">28</div>
+    </div></div>
+    <div class="stage light"><div class="row">
+      <div class="cell"><img src="{{B}}" width="220" height="220" alt="">220</div>
+      <div class="cell"><img src="{{B}}" width="132" height="132" alt="">132</div>
+      <div class="cell"><img src="{{BM}}" width="64" height="64" alt="">64 小号</div>
+      <div class="cell"><img src="{{BM}}" width="32" height="32" alt="">32</div>
+      <div class="cell"><img src="{{BM}}" width="28" height="28" alt="">28</div>
+    </div></div>
+  </div>
+  <h3>网站图标 favicon.svg（B 版静态）</h3>
+  <div class="pair">
+    <div class="stage dark"><div class="row">
+      <div><span class="tab d"><img src="{{FAV}}" width="16" height="16" alt="">星绘-image · 极致美学</span></div>
+      <div class="cell"><img src="{{FAV}}" width="16" height="16" alt="">16</div>
+      <div class="cell"><img src="{{FAV}}" width="32" height="32" alt="">32</div>
+      <div class="cell"><img src="{{FAV}}" width="64" height="64" alt="">64</div>
+    </div><p>深色标签栏</p></div>
+    <div class="stage light"><div class="row">
+      <div><span class="tab l"><img src="{{FAV}}" width="16" height="16" alt="">星绘-image · 极致美学</span></div>
+      <div class="cell"><img src="{{FAV}}" width="16" height="16" alt="">16</div>
+      <div class="cell"><img src="{{FAV}}" width="32" height="32" alt="">32</div>
+      <div class="cell"><img src="{{FAV}}" width="64" height="64" alt="">64</div>
+    </div><p>浅色标签栏</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>A 版与星枢原版</h2>
+  <p>同一家族：结构语言一样；不同的东西：颜色、花瓣的形、中心、加进去的「修」元素。</p>
+  <div class="vs" style="margin-top:14px">
+    <div class="stage dark"><img src="{{XS}}" width="220" height="220" alt="星枢原版"><p>星枢星核（原版，只读参照）</p></div>
+    <div class="stage dark"><img src="{{A}}" width="220" height="220" alt="A 版"><p>星绘 A 版「星核·二创」</p></div>
+  </div>
+  <div class="notes">
+    <div>
+      <h3>从星枢继承</h3>
+      <ul>
+        <li><b>240 视窗、内嵌样式、打开就动</b>的做法。</li>
+        <li><b>两层花瓣环反向旋转</b>：外层 38 s 正转、内层 26 s 反转，周期沿用星枢。</li>
+        <li><b>花瓣逐片明灭</b>：星枢每片一个动画；这里分单双两组交替，4.2 s 周期不变，动画数从 12 个降到 2 个。</li>
+        <li><b>球面经纬</b>：外圈加两条纬线、两条经线，22 s 左右摆动。</li>
+        <li><b>倾斜光环 + 光点</b>：rx 106 / ry 30，15 s 一圈，从 −16° 起转。</li>
+        <li><b>径向泛光慢呼吸</b>：5.4 s。</li>
+      </ul>
+    </div>
+    <div>
+      <h3>改成星绘的</h3>
+      <ul>
+        <li><b>颜色</b>：星枢是青 #4cc9f0 → 紫 #7a5cff 的冷色；星绘换成暗房彩色放大机的滤色片光谱（黄 → 品红 → 青，中间补珊瑚、紫、靛），起点暖金和界面的钨丝灯强调色同源。</li>
+        <li><b>外层花瓣 → 六笔笔触</b>（绘）：外沿鼓、笔尖圆、内沿直，像一下按笔再提起；六笔同向弯，合起来是一圈光圈叶片（修）。</li>
+        <li><b>内层保留星枢原形的透镜花瓣</b>，作为家族记号。</li>
+        <li><b>球核 → 四芒星</b>：星绘的星，白 → 暖金 → 粉 → 紫的径向渐变。</li>
+        <li><b>新增取景对焦框</b>和一道定时扫过的光（修），对焦框 6.8 s 收一次。</li>
+        <li><b>光环里加一圈虚线像素点</b>，光点换成小四芒星。</li>
+        <li><b>不用模糊滤镜</b>：星枢的花瓣辉光、核心柔光都用 feGaussianBlur，这里全换成径向渐变，软件渲染也跑得动。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>设计意图</h2>
+  <div class="notes">
+    <div>
+      <h3>A 版「星核·二创」· 每个元素</h3>
+      <ul>
+        <li><b>六笔彩色笔触</b>：生图，一笔一笔画出来；排成一圈即光圈叶片，修图。</li>
+        <li><b>取景对焦框 + 扫过的光</b>：修图，对准一张已有的照片，让光从上往下过一遍。</li>
+        <li><b>星尘聚拢</b>（入场）：从无到有。</li>
+        <li><b>四芒星</b>：星绘的「星」，光落下来成了一颗星。</li>
+        <li><b>经纬、透镜花瓣、倾斜光环</b>：星枢家族的骨架。</li>
+      </ul>
+      <div class="sw">
+        <span><i style="background:#f5c271"></i>#f5c271 暖金</span>
+        <span><i style="background:#ff8a5c"></i>#ff8a5c 珊瑚</span>
+        <span><i style="background:#ff4f9a"></i>#ff4f9a 品红</span>
+        <span><i style="background:#a466ff"></i>#a466ff 紫</span>
+        <span><i style="background:#5b7cff"></i>#5b7cff 靛</span>
+        <span><i style="background:#4cc9f0"></i>#4cc9f0 青</span>
+      </div>
+    </div>
+    <div>
+      <h3>B 版「像素星框」· 每个元素</h3>
+      <ul>
+        <li><b>彩色圆角方块</b>：应用图标的形；影楼蓝 #3b64e8 经紫、品红过渡到影楼橙 #ff5a2c，浅底上自己就站得住。</li>
+        <li><b>左半颗星是像素</b>：生图，像素飞来拼成形；压边的格子更淡，像没抗锯齿的边。</li>
+        <li><b>右半颗星是光滑整面</b>：修好的样子。</li>
+        <li><b>中线 + 橙色圆钮</b>：修图软件里「修图前 / 修图后」的对比滑杆，圆钮同时是星心。</li>
+        <li><b>取景框</b>：修图，对焦；入场时从四角收拢。</li>
+        <li><b>暖黄小星</b>：生成的提示；<b>斜扫高光</b>：光线扫过。</li>
+      </ul>
+      <div class="sw">
+        <span><i style="background:#3b64e8"></i>#3b64e8 影楼蓝</span>
+        <span><i style="background:#6a56f0"></i>#6a56f0 紫</span>
+        <span><i style="background:#d04aa8"></i>#d04aa8 品红</span>
+        <span><i style="background:#ff5a2c"></i>#ff5a2c 影楼橙</span>
+        <span><i style="background:#ffe08a"></i>#ffe08a 小星</span>
+      </div>
+    </div>
+  </div>
+  <h3>动效时序</h3>
+  <table>
+    <tr><th></th><th>入场（一次）</th><th>循环（大号）</th><th>小号</th></tr>
+    <tr><td>A 版</td><td>0–0.9 s 泛光、经纬描线；0.05–1.4 s 星尘聚拢；0.25–1.4 s 六笔依次展开并描边；0.8 s 对焦框收拢；0.95–1.6 s 星、小星、星心弹出；1.0–2.0 s 光环描线、光点弹出；1.3 s 第一道光扫过</td><td>11 个：外环 38 s、单双两组明灭 4.2 s、内环 26 s 反转、经纬 22 s、光环 15 s、对焦 6.8 s、扫光 6.4 s、泛光 5.4 s、星尘 5.4 s、星 4.2 s</td><td>3 个：外环 38 s、泛光 5.4 s、星 4.2 s</td></tr>
+    <tr><td>B 版</td><td>0–0.65 s 方块弹出；0.4 s 取景框收拢；0.55–1.6 s 像素飞来拼成左半；0.9 s 中线落下；1.0 s 右半从中线展开；1.3 s 圆钮弹出；1.5–2.0 s 小星转出；1.5 s 第一道高光</td><td>6 个：高光 5.6 s、像素两组 3.2 s、对焦 6.8 s、小星 3.6 s、圆钮 4.4 s</td><td>1 个：高光 5.6 s；网站图标静止</td></tr>
+  </table>
+</section>
+
+<script>
+  function replay() {
+    document.querySelectorAll('img').forEach((img) => { const s = img.src; img.src = ''; img.src = s; });
+  }
+</script>
+</body>
+</html>

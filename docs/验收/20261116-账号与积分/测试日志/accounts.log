@@ -1,0 +1,214 @@
+启动与健康检查
+  ✓ health：version 0.6.0，accounts { enabled: true, registration: true }：{"enabled":true,"registration":true}
+  ✓ 启动日志：accounts on、「已创建管理员 boss」，不含密码
+  ✓ 数据库文件建好，schema_version = 1
+  ✓ 引导出一个管理员，must_change_password=1：[{"username":"boss","m":1,"role":"admin"}]
+  ✓ 默认单价 16 行：16
+注册校验
+  ✓ 注册被拒：缺用户名 → 400 bad_username：bad_username
+  ✓ 注册被拒：2 个字太短 → 400 bad_username：bad_username
+  ✓ 注册被拒：21 个字太长 → 400 bad_username：bad_username
+  ✓ 注册被拒：空格和感叹号 → 400 bad_username：bad_username
+  ✓ 注册被拒：admin → 400 reserved_username：reserved_username
+  ✓ 注册被拒：ADMIN（大小写） → 400 reserved_username：reserved_username
+  ✓ 注册被拒：root → 400 reserved_username：reserved_username
+  ✓ 注册被拒：system → 400 reserved_username：reserved_username
+  ✓ 注册被拒：星绘官方 → 400 reserved_username：reserved_username
+  ✓ 注册被拒：含「星绘」 → 400 reserved_username：reserved_username
+  ✓ 注册被拒：含 admin → 400 reserved_username：reserved_username
+  ✓ 注册被拒：密码太短 → 400 bad_password：bad_password
+  ✓ 注册被拒：密码没有数字 → 400 bad_password：bad_password
+  ✓ 注册被拒：密码没有字母 → 400 bad_password：bad_password
+  ✓ 注册被拒：密码 65 位 → 400 bad_password：bad_password
+  ✓ 注册被拒：邮箱格式 → 400 bad_email：bad_email
+  ✓ 注册被拒：币种 → 400 bad_currency：bad_currency
+  ✓ 注册被拒：昵称 21 字 → 400 bad_nickname：bad_nickname
+  ✓ 被拒的注册一个都没进库
+  ✓ 中文 + 字母 + 下划线的用户名可以注册
+注册成功、Cookie、Me 形状
+  ✓ 注册成功即登录，回 Me：{"id":3,"username":"Alice_01","nickname":"爱丽丝","email":"Alice@Example.com","role":"user","currency":"CNY","mustChangePassword":false,"plan":{"id":"free","periodEnd":null,"next":null},"credits":{"total":100,"plan":0,"pack":0,"gift":100,"nextExpire":{"amount":100,"at":1802622648240}},"limits":{"concurrency":1,"batchMax":10}}
+  ✓ Me 字段与方案 5.1 一致；免费档 plan / limits：{"id":"free","periodEnd":null,"next":null}
+  ✓ 注册送 100 积分，90 天后到期：{"total":100,"plan":0,"pack":0,"gift":100,"nextExpire":{"amount":100,"at":1802622648240}}
+  ✓ Cookie：HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000，HTTP 下不带 Secure：xh_session=…; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000
+  ✓ 库里只存会话令牌的 SHA-256
+  ✓ 密码存 scrypt 64 字节哈希 + 16 字节盐
+  ✓ /api/me 带 Cookie 回当前用户
+  ✓ /api/me 没登录回 { user: null }，不报错
+  ✓ 流水：一条 gift +100，字段与 LedgerItem 一致：{"id":2,"at":1794846648240,"delta":100,"balanceAfter":100,"kind":"gift","op":null,"tier":null,"note":"注册赠送（90 天有效）","orderNo":null}
+  ✓ 反向代理说是 https（XH_TRUST_PROXY=1 + X-Forwarded-Proto）时 Cookie 加 Secure
+  ✓ 没传币种时按 Accept-Language：ja 开头 → JPY
+  ✓ 用户名不分大小写、全角半角（NFKC）去重 → 409 username_taken：[409,409]
+  ✓ 邮箱不分大小写去重 → 409 email_taken
+IP 注册限流
+  ✓ 同一 IP 一小时注册 5 个，第 6 个 429 register_limited：[200,200,200,200,200,429]
+  ✓ 换个 IP 照常注册
+登录、统一错误文案、锁定
+  ✓ 密码错、用户不存在、空：一律 401「用户名或密码不对」：["用户名或密码不对","用户名或密码不对"]
+  ✓ 可以用邮箱登录；用户名不分大小写
+  ✓ 登录下发会话 Cookie
+  ✓ 同一用户名 10 次失败后锁 15 分钟：密码对了也 429 login_locked：[10,429,"900"]
+  ✓ 不存在的用户名同样会锁，从锁定上看不出用户存不存在
+  ✓ 别的用户不受影响
+  ✓ 同一 IP 每分钟 20 次登录，第 21 次 429：[401,401,429]
+Origin 与 Content-Type
+  ✓ POST 带别的站的 Origin → 403 bad_origin；同源放行；Origin: null 拒绝：[403,200,403]
+  ✓ 生图接口同样校验 Origin
+  ✓ 表单格式的 POST 一律 415（浏览器表单发不出 JSON）
+  ✓ GET 不校验 Origin
+退出、改密码、资料
+  ✓ 改密码：原密码错 / 新密码太弱 / 新旧相同 都 400：["bad_old_password","bad_password","same_password"]
+  ✓ 改密码后其他会话全部作废，当前会话保留
+  ✓ 旧密码登录不了，新密码可以
+  ✓ 改资料：昵称、币种、邮箱
+  ✓ 改资料：邮箱撞别人 409；清空邮箱；昵称清空回到用户名
+  ✓ 退出：清 Cookie（Max-Age=0）
+  ✓ 退出只作废当前会话，别的设备不受影响
+  ✓ 没登录调生图 → 401 login_required
+  ✓ retouch / cancel / patch / look 没登录同样 401
+  ✓ 伪造的会话令牌当作没登录
+管理员引导与强制改密码
+  ✓ 管理员首次登录：mustChangePassword = true
+  ✓ must_change_password：管理接口、生图、改资料都 403 password_change_required；/api/me 照常：[403,403,403,403]
+  ✓ 改完密码后管理接口可用
+管理接口权限
+  ✓ 普通用户调管理接口一律 403 admin_required：["admin_required","admin_required","admin_required","admin_required","admin_required","admin_required","admin_required","admin_required","admin_required","admin_required"]
+  ✓ 没登录、经过代理（不是本机直连）→ 401
+  ✓ 本机直连且没设管理令牌：旧规则保留，放行
+  ✓ 设了 XH_ADMIN_TOKEN：令牌放行（含原有 config），错令牌 401，本机直连不再放行：[200,401,401,200]
+  ✓ 日志不含管理令牌
+计费：冻结 → 结算，档位价格
+  ✓ 文生图 1K：扣 10，billing { charged, balance, requestId }：{"charged":10,"balance":90,"requestId":"srv_2f2b4490e9cf42c298cf875976ea9b15"}
+  ✓ 2K 扣 12、4K 扣 15、带参考图 1K 扣 12：[12,15,12,51]
+  ✓ generate 可以带自己的 requestId 做计费键；用过的再用 409：409
+  ✓ 每次冻结记一条 spend，带 op / tier：{"id":19,"at":1794846650322,"delta":-10,"balanceAfter":41,"kind":"spend","op":"txt2img","tier":"1k","note":null,"orderNo":null}
+  ✓ 上游一共调了 5 次
+  ✓ 冻结记录都已结算
+计费：op 校验（防报便宜的操作）
+  ✓ op 与接口不匹配一律 400 bad_op，不调上游、不扣：[400,400,400,400,400]
+  ✓ 带参考图显式 op: txt2img_ref 照常
+  ✓ 模型修图：精修 2K 17、一键改造 12、缺省按普修 10：[17,12,10]
+  ✓ /api/patch 局部重做 6；/api/look 按文生图 10
+计费：局部重做走 /api/retouch（op: region）
+  ✓ op: region + 合法区域 + 裁块 ≤ 1024：扣 6（不分档位）：{"charged":6,"balance":94,"requestId":"en6o5Y-iuX8EUfJOnpDjg3hF"}
+  ✓ 整图冒充局部重做、缺 region、region 越界 → 400 bad_region_op：["bad_region_op","bad_region_op","bad_region_op"]
+  ✓ 被拒的不调上游、不扣
+  ✓ op 是 mretouch_* 时不要求 region
+  ✓ region 的冻结记录档位记 -
+计费：积分不够 402、失败退回
+  ✓ 余额 5、要 10：402 insufficient_credits 带 need / balance，不调上游：{"code":"insufficient_credits","message":"积分不够：这次要 10 积分，现在有 5","need":10,"balance":5}
+  ✓ 带 requestId 的模型修图同样 402，不调上游
+  ✓ 上游失败：全额退回，流水里先 spend 后 refund：[502,100,"refund"]
+  ✓ 带 requestId 的失败同样退回
+计费：resume、挂接不重复扣
+  ✓ resume 与同 id 重发：取回结果，不再扣（billing.balance 是现在的余额）：[{"charged":15,"balance":85,"requestId":"R-Db-5p1N6IqwrhB0zihqF1O"},{"charged":15,"balance":85,"requestId":"R-Db-5p1N6IqwrhB0zihqF1O"}]
+  ✓ 挂接进行中的同一 requestId：只调一次上游、只扣一次：[1]
+  ✓ 流水里这个 requestId 只有一条 spend
+  ✓ 记录绑定账号：别的账号取回看到 404
+  ✓ 同一账号换了网络（IP）照样取回
+计费：取消
+  ✓ 已发给上游再取消：照扣（cancel 回 billing.charged 10）：{"cancelled":true,"billing":{"charged":10,"balance":90,"requestId":"mn24LrCOU6hfnn9upygqt_id"}}
+  ✓ 取消后冻结记为已结算，没有退回流水
+  ✓ 取消先到、请求还没发出：不冻结、不扣、不调上游：[409]
+计费：断线后上游跑完照常结算 / 失败照常退回
+  ✓ 客户端 200 ms 后断开
+  ✓ 断线后上游跑完：照常结算，resume 取回不再扣
+  ✓ 断线后上游失败：照常退回
+  ✓ 不带幂等的 generate 断线：上游随之中断，退回
+计费：同时出图数
+  ✓ 免费档同时 1 张：第二张 429 too_many_running：{"code":"too_many_running","message":"同时出图最多 1 张，等前面的出完再来","limit":1}
+  ✓ 被拒的不扣，第一张照常
+  ✓ 前一张出完后可以再出
+  ✓ 专业档同时 3 张，第 4 张 429：[200,200,200,429]
+积分：扣款顺序、过期清零
+  ✓ 三个钱包：plan 5 / pack 50 / gift 100：{"total":155,"plan":5,"pack":50,"gift":100,"nextExpire":{"amount":5,"at":1797438655866}}
+  ✓ 扣 10：先扣套餐 5，再扣加油包 5，赠送不动：{"total":145,"plan":0,"pack":45,"gift":100,"nextExpire":{"amount":100,"at":1802622655864}}
+  ✓ 跳过过期的加油包；两个赠送钱包先扣到期早的：[100,20]
+  ✓ 过期的加油包记一条 expire -45：{"id":61,"at":1794846655885,"delta":-45,"balanceAfter":130,"kind":"expire","op":null,"tier":null,"note":"加油包积分到期清零","orderNo":null}
+  ✓ nextExpire 是最早到期的那一笔：{"amount":20,"at":1795278655883}
+  ✓ 流水逐条累加等于 balanceAfter，最后等于余额：120
+套餐：周期到期、升级、降级
+  ✓ 订单收款后：轻享立即开通，30 天周期，套餐钱包 600，限制随档位：{"id":"lite","periodEnd":1797438655935,"next":null}
+  ✓ 升级立即生效：专业 2000，旧周期剩余 590 作废，赠送不动：{"total":2100,"plan":2000,"pack":0,"gift":100,"nextExpire":{"amount":2000,"at":1797438655943}}
+  ✓ 升级时旧套餐积分作废记一条 expire -590：{"delta":-590,"note":"换档，上一周期剩余的套餐积分作废"}
+  ✓ 降级：当前周期不动，plan.next = lite
+  ✓ 周期到期：降级生效，新周期接着旧周期末，套餐钱包重置 600：{"id":"lite","periodEnd":1797438654946,"next":null}
+  ✓ 到期没续：回到免费，套餐积分清零记流水，赠送积分不动：{"total":100,"plan":0,"pack":0,"gift":100,"nextExpire":{"amount":100,"at":1802622655932}}
+  ✓ 库里档位已回到 free
+订单
+  ✓ 下单：订单号 XH+日期+6 位，默认账户币种（JPY 2480），pending，payment.enabled=false：{"no":"XH20261117936118","item":"plan:pro","itemName":"专业 Pro 月度套餐","currency":"JPY","amount":2480,"status":"pending","createdAt":1794846655987,"paidAt":null}
+  ✓ 指定币种 CNY：加油包·中 8900 分；字段与 Order 一致：{"no":"XH20261117582228","item":"pack:m","itemName":"加油包·中（1,000 积分）","currency":"CNY","amount":8900,"status":"pending","createdAt":1794846656002,"paidAt":null}
+  ✓ 免费档、不存在的东西、不支持的币种都 400
+  ✓ 我的订单：新的在前
+  ✓ 只能取消自己的 pending 订单：[404,200,409]
+  ✓ 已取消的订单不能标已收款
+  ✓ 加油包订单收款：pack 钱包 +1000：{"total":1100,"plan":0,"pack":1000,"gift":100,"nextExpire":{"amount":100,"at":1802622655986}}
+  ✓ 重复标记已收款：幂等，不再发放：false
+  ✓ 加油包 365 天有效
+  ✓ 流水记 pack，带订单号：{"id":75,"at":1794846656039,"delta":1000,"balanceAfter":1100,"kind":"pack","op":null,"tier":null,"note":"订单 XH20261117582228：加油包·中（1,000 积分）","orderNo":"XH20261117582228"}
+  ✓ 管理员取消订单
+  ✓ 没有的订单 404
+  ✓ 管理员订单列表：按状态、按用户名筛：[4,3]
+管理接口
+  ✓ 用户列表：按用户名 / 邮箱搜：{"id":28,"username":"oscar_1","nickname":"oscar_1","email":"oscar@example.com","role":"user","plan":"free","periodEnd":null,"planNext":null,"balance":100,"createdAt":1794846656047,"lastLoginAt":1794846656047,"disabled":false,"note":null}
+  ✓ 列表行含方案 5.4 列出的字段
+  ✓ 按角色筛
+  ✓ 分页：cursor / next
+  ✓ 加 500 积分（gift）
+  ✓ 扣不能扣成负数；wallet / delta 不合法 400
+  ✓ 流水记 admin_adjust，带操作的管理员 id：{"kind":"admin_adjust","delta":500,"note":"活动赠送","actor_id":1}
+  ✓ 直接开影楼 7 天：立即生效，套餐积分 6000：{"concurrency":4,"batchMax":200}
+  ✓ 管理员改档立即生效（含降级）
+  ✓ 改回免费：套餐积分清零
+  ✓ 不认识的档位、periodDays 不合法 400
+  ✓ 用户详情：用户 + 最近流水 + 订单
+  ✓ 没有的用户 404
+  ✓ 改昵称、备注
+  ✓ 设为管理员、再改回
+  ✓ 管理员不能禁用或降级自己
+  ✓ 禁用：已有会话立即失效，不能再登录（提示与密码错一样）：[null,401,401]
+  ✓ 禁用时删掉该用户全部会话
+  ✓ 按禁用筛
+  ✓ 重置密码：作废全部会话，下次登录强制改密码：[200,403]
+  ✓ 查单价：16 行，带 opName
+  ✓ 改单价：1–1000 的整数，不存在的组合 400
+  ✓ 改价后新请求按新价扣；/api/plans 同步
+  ✓ 后台关注册：注册 403 registration_closed，health 里 registration=false；重新打开恢复
+  ✓ registrationOpen 必须是布尔
+套餐列表
+  ✓ /api/plans 不登录可看：四档，价格 CNY 分 / JPY 元：{"id":"lite","name":"轻享 Lite","credits":600,"price":{"CNY":4900,"JPY":980},"perks":["每月 600 积分（约 60 张）","同时出图 2 张"],"limits":{"concurrency":2,"batchMax":20}}
+  ✓ 加油包三档：[{"id":"s","name":"加油包·小","credits":300,"price":{"CNY":2900,"JPY":600},"validDays":365},{"id":"m","name":"加油包·中","credits":1000,"price":{"CNY":8900,"JPY":1800},"validDays":365},{"id":"l","name":"加油包·大","credits":3000,"price":{"CNY":23900,"JPY":4800},"validDays":365}]
+  ✓ 附单价表与 payment
+统计
+  ✓ 统计：30 天，注册数与库里一致：{"users":30,"registrations":30,"images":26,"credits":287}
+  ✓ 统计：出图数、消耗积分与已结算的冻结一致：[26,26,287,287]
+  ✓ 统计：按操作的出图数、待处理订单数：{"txt2img":14,"txt2img_ref":2,"mretouch_standard":5,"mretouch_refined":2,"mretouch_transform":1,"region":2}
+  ✓ 统计：各档位人数加起来等于用户数：{"free":28,"lite":1,"pro":1,"studio":0}
+  ✓ days 不合法 400
+会话续期与过期
+  ✓ 刚登录：不到 1 天不续期、不重发 Cookie
+  ✓ 上次续期超过 1 天：滑动续期 30 天并重发 Cookie
+  ✓ 过期的会话当作没登录，并从库里删掉
+日志
+  ✓ 日志里没有密码、会话 Cookie、密钥
+  ✓ 带参数的路径在日志里记模板，不记 id
+  ✓ 账号日志只记用户 id，不记用户名
+重启：残留冻结退回、管理员引导只建一次
+  ✓ 上游还在跑：冻结状态 held
+  ✓ 重启后残留的 held 一律退回，流水 note「服务重启，退回未完成的冻结」：{"kind":"refund","delta":10,"note":"服务重启，退回未完成的冻结"}
+  ✓ 已有管理员：不再创建
+  ✓ 不覆盖管理员密码
+  ✓ 重启后（内存记录没了）再用同一个 requestId：409，不重复冻结
+  ✓ 会话存在库里，重启后照样有效
+管理员引导：用户名被占用、XH_REGISTRATION=closed
+  ✓ XH_REGISTRATION=closed：注册 403，health 里 registration=false
+  ✓ 引导的用户名被普通账号占用：不提升它，记一行说明
+  ✓ 引导密码太弱：不建，服务照常启动
+XH_ACCOUNTS=0
+  ✓ health：accounts { enabled: false, registration: false }
+  ✓ 生图不需要登录、不计费、不看 op
+  ✓ 账号接口都不存在（404）
+  ✓ 不做 Origin 校验（与 0.5.0 一样）
+  ✓ 不建数据库文件；启动日志 accounts off
+
+183 项通过，0 项未通过
+exit=0

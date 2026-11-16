@@ -1,0 +1,112 @@
+
+> xinghui-aesthetic@0.5.0 test:mretouch-store
+> node tests/mretouch/run-store.cjs
+
+
+【本机记忆的读取与校验】
+  ✓ 修图方式沿用 xh.mretouch.mode
+  ✓ 启动时不是系统强切、没有同意
+  ✓ 并发数坏值退回默认 2：2
+  ✓ 存进资产库的开关沿用
+  ✓ 每个品类上次的风格：坏项丢掉：{"wedding":"korean"}
+  ✓ 上次的整套要求沿用
+  ✓ 补充要求不从本机记忆里恢复
+  ✓ 坏的常用配方丢掉
+  ✓ sanitizeSpec：强度夹到 0..100
+  ✓ sanitizeSpec：缺字段返回 null
+  ✓ DEFAULT_SPEC 与 7.2 节一致
+  ✓ BATCH_LIMIT 50、VERSIONS_IN_MEMORY 6
+
+【修图方式】
+  ✓ 手动切换写进本机
+  ✓ 系统强切：modeForced 为真
+  ✓ 系统强切不写本机记忆
+  ✓ 手动切换清掉 modeForced
+  ✓ 模型精修：切到模型修图、精修、本机成片为底：{"mode":"model","kind":"recipe","tier":"refined","base":"local"}
+  ✓ 模型精修：本机成片不可用时底图是原片
+  ✓ setSpec 记下品类上次的风格
+  ✓ 落盘的要求去掉补充要求：""
+  ✓ 内存里的补充要求还在
+  ✓ 并发数、存进资产库落盘
+  ✓ 同意不落盘
+
+【同一张照片只有一版已通过；人像要先特写确认】
+  ✓ addVersion 设为当前版本
+  ✓ 人像没做特写确认：approve 返回 need-face-check
+  ✓ need-face-check 时不改状态
+  ✓ 确认后通过
+  ✓ 再通过另一版：只剩一版已通过
+  ✓ 原先通过的那版改回待审
+  ✓ 非人像（把关 na）不需要特写确认
+  ✓ 仍然只有一版已通过
+  ✓ 不采用已通过的那版：清掉已通过
+  ✓ 撤回不采用：回到待审
+  ✓ skipFaceCheck：全部通过时不拦
+  ✓ stepVersion 往前一版
+  ✓ stepVersion 到头停住
+  ✓ 没有保脸成片时不能切到 kept
+
+【超过 6 版挤掉最早的未通过版本】
+  ✓ 第 1 版不挤
+  ✓ 第 2 版不挤
+  ✓ 第 3 版不挤
+  ✓ 第 4 版不挤
+  ✓ 第 5 版不挤
+  ✓ 第 6 版不挤
+  ✓ 第 7 版：挤掉最早的未通过版本（第 1 版已通过，跳过）：v6
+  ✓ 内存里还是 6 版，已通过的留着
+  ✓ 新版本是当前版本
+
+【bulkApprovable 不含黄点红点的版本】
+  ✓ 只含一致、非人像、保脸后一致、改脸型且已特写确认的：[10,14,15,17]
+  ✓ 黄点、红点、灰点（没找到脸）都不带过
+  ✓ 改脸型但没做过特写确认的不带过
+  ✓ shownGuard 展示保脸成片时取 kept
+  ✓ 切到模型原样后按 raw 的红点算，不带过
+  ✓ nextPending：往后找下一张待审
+  ✓ nextPending：到头绕回，跳过已通过的
+  ✓ 通过以后不再出现在 bulkApprovable
+
+【任务】
+  ✓ jobOf：这张最新的未结束任务
+  ✓ jobOf：失败的不算未结束
+  ✓ jobOf：待确认的算未结束
+  ✓ countJobs
+  ✓ patchJob 改状态，不能改 id
+  ✓ patchJob 对不存在的任务不做事
+  ✓ removeJob
+
+【forgetPhoto 返回该张全部图片键】
+  ✓ 七个键（没有保脸成片的那版没有 kept 键）：["v24-base","v24-kept","v24-raw","v24-thumb","v25-base","v25-raw","v25-thumb"]
+  ✓ 照片状态删掉
+  ✓ 只删这张的任务
+  ✓ 这张的选区草稿清掉
+  ✓ 批量确认里去掉这一张
+  ✓ 没有这张：返回空数组
+
+【局部重做与批量确认】
+  ✓ startRegion + setRegion
+  ✓ cancelRegion
+  ✓ 不在框选时 setRegion 不做事
+  ✓ clearBatch
+
+【常用配方】
+  ✓ 最多 12 条，挤掉最早的
+  ✓ 常用配方落盘
+  ✓ applyFavorite 把整套要求填回栏里
+  ✓ removeFavorite
+  ✓ 常用配方保留补充要求，重新读出来完好
+
+【resetAll 清空同意与任务】
+  ✓ 同意清零
+  ✓ 任务、版本清空
+  ✓ 选区、批量确认、暂停清掉
+  ✓ resetAll 返回全部图片键：58
+  ✓ 修图方式、栏里的要求、服务状态保留
+
+【偏好清除】
+  ✓ 很慢提示已关：写 xh.mretouch.slowHintOff
+  ✓ clearPrefs 清掉三个键
+  ✓ 清掉以后读出默认值
+
+84/84 通过

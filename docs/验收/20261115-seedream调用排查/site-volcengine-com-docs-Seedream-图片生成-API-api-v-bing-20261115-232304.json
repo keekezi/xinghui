@@ -1,0 +1,116 @@
+{
+  "query": "site:volcengine.com/docs Seedream 图片生成 API api/v3/images/generations 请求体",
+  "topic": "seedream-image-api",
+  "engine_used": "bing",
+  "route": "direct",
+  "search_page_url": "https://www.bing.com/search?q=site%3Avolcengine.com%2Fdocs+Seedream+%E5%9B%BE%E7%89%87%E7%94%9F%E6%88%90+API+api%2Fv3%2Fimages%2Fgenerations+%E8%AF%B7%E6%B1%82%E4%BD%93&count=10",
+  "fetched_at": "2026-11-15 23:23:04 +0800",
+  "elapsed_ms": 319,
+  "result_count": 10,
+  "results": [
+    {
+      "title": "Seedream 4.0",
+      "url": "https://seed.bytedance.com/zh/seedream4_0",
+      "raw_url": "https://seed.bytedance.com/zh/seedream4_0",
+      "snippet": "2025年9月12日 · Seedream 4.0 作为新一代图像创作模型，Seedream 4.0 将图像生成与编辑能力整合至统一架构中，能够灵活应对复 …"
+    },
+    {
+      "title": "Seedream AI 图片生成器 | 免费在线创作图片",
+      "url": "https://seedream.ai/zh",
+      "raw_url": "https://seedream.ai/zh",
+      "snippet": "Seedream.ai is an independent product and is not affiliated with any third-party AI providers."
+    },
+    {
+      "title": "Seedream 5 – 免费 AI 图像生成器",
+      "url": "https://seedream5.art/zh",
+      "raw_url": "https://seedream5.art/zh",
+      "snippet": "Seedream 5.0 AI 图像生成器 Seedream 5.0 是字节跳动推出的新一代 AI 图像创作模型，融合实时网络信息与更强的智能理解能力， …"
+    },
+    {
+      "title": "Seedream 5.0 Pro",
+      "url": "https://seed.bytedance.com/zh/seedream5_0_pro",
+      "raw_url": "https://seed.bytedance.com/zh/seedream5_0_pro",
+      "snippet": "2009年6月21日 · 模型成果 Seed2.1 Seedance 2.5 Seedream 5.5 SeedRealtime Seed Audio 1.0 Seed GR-RL 了解更多 论文 Seed …"
+    },
+    {
+      "title": "Seedream _百度百科",
+      "url": "https://baike.baidu.com/item/Seedream/67390954",
+      "raw_url": "https://baike.baidu.com/item/Seedream/67390954",
+      "snippet": "2025年9月11日 · 其版本包括2025年4月发布的Seedream 3.0和9月发布的Seedream 4.0。 该系列模型应用于剪映、CapCut、小云雀 …"
+    },
+    {
+      "title": "Seedream AI - Free Online AI Image Generator & Photo Editor",
+      "url": "https://seedream.pro/",
+      "raw_url": "https://seedream.pro/",
+      "snippet": "Seedream is an advanced AI image platform that lets you create and edit images in one place. You can turn text into images or refine …"
+    },
+    {
+      "title": "Seedream 4.0 - Advanced AI Image Editor | SEEDREAM -4.AI",
+      "url": "https://seedream-4.ai/home",
+      "raw_url": "https://seedream-4.ai/home",
+      "snippet": "Seedream-4: Powered By ByteDance Seedream 4.0, advanced, fast, photorealistic AI image generation for creators and enterprises."
+    },
+    {
+      "title": "SeedDream - AI 图片与视频生成器",
+      "url": "https://seeddream.ai/zh/seedream-4-0",
+      "raw_url": "https://seeddream.ai/zh/seedream-4-0",
+      "snippet": "Seedream 4.0：下一代 AI 图片生成 Seedream 4.0 是字节跳动 Seed 团队推出的第四代 AI 图片模型，将文生图与图片编辑统一在同一 …"
+    },
+    {
+      "title": "SeedDream - AI 图片与视频生成器",
+      "url": "https://seeddream.ai/zh/seedream-5-0",
+      "raw_url": "https://seeddream.ai/zh/seedream-5-0",
+      "snippet": "Seedream 5.0 是字节跳动第五代 AI 图片模型，代表从关键词生成到意图感知、推理驱动的视觉创作的范式转变。当前可用的 …"
+    },
+    {
+      "title": "Seedream 5 Pro | 在线 AI 图像生成器 | Seedream .ai",
+      "url": "https://seedream.ai/zh/seedream-5-pro",
+      "raw_url": "https://seedream.ai/zh/seedream-5-pro",
+      "snippet": "Seedream 5 Pro 是什么？ Seedream 5 Pro 是旗舰级 AI 图像生成器，只需简单的文字提示词，就能生成专业、可直接投入使用的视觉 …"
+    }
+  ],
+  "engine_attempts": [
+    {
+      "engine": "brave",
+      "route": "-",
+      "status": "skipped",
+      "elapsed_ms": 0,
+      "result_count": null,
+      "reason": "brave_api_key 未配置"
+    },
+    {
+      "engine": "searxng",
+      "route": "-",
+      "status": "skipped",
+      "elapsed_ms": 0,
+      "result_count": null,
+      "reason": "searxng_base_url 未配置"
+    },
+    {
+      "engine": "duckduckgo",
+      "route": "direct",
+      "status": "unreachable",
+      "elapsed_ms": 6032,
+      "result_count": null,
+      "reason": "TCP 预检：html.duckduckgo.com:443 3 秒内未连通，跳过直连"
+    },
+    {
+      "engine": "duckduckgo",
+      "route": "proxy:http://127.0.0.1:7897",
+      "status": "ok",
+      "elapsed_ms": 1186,
+      "result_count": 0,
+      "reason": ""
+    },
+    {
+      "engine": "bing",
+      "route": "direct",
+      "status": "ok",
+      "elapsed_ms": 319,
+      "result_count": 10,
+      "reason": ""
+    }
+  ],
+  "json_path": "D:\\龙虾工作文档\\agents\\coder\\星绘美学版\\docs\\验收\\20261115-seedream调用排查\\site-volcengine-com-docs-Seedream-图片生成-API-api-v-bing-20261115-232304.json",
+  "md_path": "D:\\龙虾工作文档\\agents\\coder\\星绘美学版\\docs\\验收\\20261115-seedream调用排查\\site-volcengine-com-docs-Seedream-图片生成-API-api-v-bing-20261115-232304.md"
+}

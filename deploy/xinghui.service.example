@@ -1,0 +1,39 @@
+# systemd 服务示例（未在本仓库的云端环境实测）。假设代码在 /opt/xinghui、已经 npm ci && npm run build、
+# 有一个专用用户 xinghui（sudo useradd --system --home /opt/xinghui xinghui）。
+# 安装：sudo cp deploy/xinghui.service.example /etc/systemd/system/xinghui.service
+#       sudo systemctl daemon-reload && sudo systemctl enable --now xinghui
+# 看日志：journalctl -u xinghui -f（每个请求一行 JSON，不含图片和密钥）
+
+[Unit]
+Description=星绘美学版（薄服务端 + 网站静态文件）
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=xinghui
+Group=xinghui
+WorkingDirectory=/opt/xinghui
+# 密钥等配置都在 .env（权限设成 600，属主 xinghui）。放在 Nginx 后面时 .env 里要有 XH_TRUST_PROXY=1、XH_HOST=127.0.0.1
+EnvironmentFile=/opt/xinghui/.env
+Environment=NODE_ENV=production
+# Node 的路径以 `command -v node` 为准（需要 22.13 以上：账号数据库用 Node 自带的 node:sqlite；推荐 24）
+ExecStart=/usr/bin/node apps/api/server.mjs
+Restart=on-failure
+RestartSec=3
+# 服务端收到 SIGTERM 后最多等进行中的请求 10 秒、12 秒强制退出
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+# 加固：服务端只写 data/ 目录——网页「设置」保存的模型配置 data/config.json、账号数据库 data/xinghui.db 及其 -wal / -shm 文件
+# （先建好目录：mkdir -p /opt/xinghui/data && chown xinghui:xinghui /opt/xinghui/data）。XH_DB_FILE 改到别处时，ReadWritePaths 也要加上那个目录
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadOnlyPaths=/opt/xinghui
+ReadWritePaths=/opt/xinghui/data
+
+[Install]
+WantedBy=multi-user.target

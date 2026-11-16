@@ -1,0 +1,32 @@
+# 修复前原尺寸导出（2560×3414）期间的 Chrome 跟踪摘要：耗时超过 1 秒的事件（时长 @开始时刻 | 进程 | 线程 | 事件）
+# 采集：tests/e2e/run-export.cjs 的第 1 步，browser.startTracing，类别 gpu/toplevel/blink/viz；Windows 11，Chromium 158（Playwright 1254），--use-angle=swiftshader
+
+  114.0s @   5.0 | Renderer | CrRendererMain | ThreadControllerImpl::RunTask
+  114.0s @   5.0 | Renderer | CrRendererMain | TimerBase::run
+  114.0s @   5.0 | Renderer | CrRendererMain | AsyncTask Run
+  114.0s @   5.0 | Renderer | CrRendererMain | RasterImplementation::ReadbackImagePixels
+  113.9s @   5.0 | Renderer | CrRendererMain | ImplementationBase::WaitForCmd
+  113.9s @   5.0 | Renderer | CrRendererMain | CommandBufferHelper::Finish
+  113.9s @   5.0 | Renderer | CrRendererMain | CommandBufferProxyImpl::WaitForGetOffset
+  113.9s @   5.0 | GPU Process | CrGpuMain | ThreadControllerImpl::RunTask
+  113.9s @   5.0 | GPU Process | CrGpuMain | Scheduler::RunTask
+  113.9s @   5.0 | GPU Process | CrGpuMain | GpuChannel::ExecuteDeferredRequest
+  113.9s @   5.0 | GPU Process | CrGpuMain | RendererMainThread
+  113.9s @   5.0 | GPU Process | CrGpuMain | CommandBuffer::Flush
+  113.9s @   5.0 | GPU Process | CrGpuMain | CommandBufferStub::OnAsyncFlush
+  113.9s @   5.0 | GPU Process | CrGpuMain | CommandBufferService:PutChanged
+  113.9s @   5.0 | GPU Process | CrGpuMain | RasterDecoderImpl::DoReadbackARGBImagePixelsINTERNAL
+    3.5s @ 119.0 | GPU Process | VizCompositorThread | ThreadControllerImpl::RunTask
+    3.5s @ 119.0 | GPU Process | VizCompositorThread | DisplayScheduler::OnBeginFrameDeadline
+    3.5s @ 119.0 | GPU Process | VizCompositorThread | DisplayScheduler::DrawAndSwap
+    3.5s @ 119.0 | GPU Process | VizCompositorThread | Display::DrawAndSwap
+    3.5s @ 119.0 | GPU Process | VizCompositorThread | Graphics.Pipeline
+    3.5s @ 119.0 | GPU Process | VizCompositorThread | DirectRenderer::DrawFrame
+    3.5s @ 119.0 | GPU Process | VizCompositorThread | DirectRenderer::DrawRenderPass
+    2.5s @   1.6 | GPU Process | CrGpuMain | ThreadControllerImpl::RunTask
+    2.5s @   1.6 | GPU Process | CrGpuMain | Scheduler::RunTask
+    2.5s @   1.6 | GPU Process | CrGpuMain | GpuChannel::ExecuteDeferredRequest
+    2.5s @   1.6 | GPU Process | CrGpuMain | WebGL
+    2.5s @   1.6 | GPU Process | CrGpuMain | CommandBuffer::Flush
+    2.5s @   1.6 | GPU Process | CrGpuMain | CommandBufferStub::OnAsyncFlush
+    2.5s @   1.6 | GPU Process | CrGpuMain | CommandBufferService:PutChanged
