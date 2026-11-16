@@ -56,7 +56,7 @@ function sampleDataUrl(file) {
   if (override && override !== 'none') sample = sampleDataUrl(resolve(override));
   else if (!override && existsSync(DEFAULT_SAMPLE)) sample = sampleDataUrl(DEFAULT_SAMPLE);
   const inject = `<script>window.__XH_SAMPLE__=${JSON.stringify(sample)};</script>\n`;
-  const html = `<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n<meta name="color-scheme" content="dark">\n<title>星绘 · 修光不修脸</title>\n</head>\n<body>\n${inject}${body}\n</body>\n</html>\n`;
+  const html = `<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n<meta name="color-scheme" content="dark">\n<title>星绘-image · 极致美学</title>\n</head>\n<body>\n${inject}${body}\n</body>\n</html>\n`;
   mkdirSync(outDir, { recursive: true });
   const kb = (s) => `${(s.length / 1024).toFixed(0)} KB`;
   if (override === 'none') {

@@ -58,7 +58,7 @@ const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 10);
     '<meta charset="UTF-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
     '<meta name="color-scheme" content="dark">',
-    '<title>星绘 · 修光不修脸</title>',
+    '<title>星绘-image · 极致美学</title>',
     `<link rel="stylesheet" href="/assets/${cssName}">`,
     `<script defer src="/assets/${jsName}"></script>`,
     '</head>',

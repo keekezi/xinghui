@@ -1,0 +1,33 @@
+
+> xinghui-aesthetic@0.5.0 test:fence
+> node tests/e2e/run-fence.cjs
+
+
+[A] 引擎层
+  ✓ 正常栅栏：settle 返回，不走兜底：10 ms，兜底 0 次
+  ✓ 等不到信号：超时后兜底，照常返回：910 ms（总超时 400 + 再 flush 500）
+  ✓ 诊断记录：哪一步、等了多久、尺寸、兜底方式：{"at":"2026-11-15T11:02:52.392Z","step":"测试步骤","waitedMs":910,"polls":104,"outcome":"finish","reason":"timeout","glErrors":[],"size":"64×64 rgba8","finishMs":1}
+  ✓ 确认栅栏靠不住后，下一次等待不再等满总超时：253 ms
+  ✓ 异步读回走兜底后数据与同步读回一致，之后同步读回可用：{"ms":255.8999999910593,"err":null,"len":4096,"maxDiff":0}
+  ✓ 栅栏恢复后回到正常行为：9 ms
+  ✓ 取消回调：卡在等待里也立刻抛 AbortError：标记后 8 ms
+  ✓ AbortSignal：异步读回立刻抛 AbortError，之后同步读回可用：abort 后 8 ms
+  ✓ 已取消时不再开始等：1 ms
+  ✓ WAIT_FAILED：直接同步等完：{"at":"2026-11-15T11:02:53.337Z","step":"settle","waitedMs":0,"polls":1,"outcome":"finish","reason":"wait-failed","glErrors":[],"size":"","finishMs":0}
+  ✓ 同步等完后有 GL 错误：抛 GpuError（gpu-gl-error）：settle：等 GPU 超时，同步等完后有 GL 错误：INVALID_ENUM
+  ✓ gpuDiagnostics().waits 里有兜底记录，默认总超时在 4–8 秒：兜底 5 次，5 条记录，总超时 8000 ms
+
+[B1] 整站：栅栏全程等不到信号
+  ✓ 照片照样出片并做完（精修档、修图单实测）：14.5 秒
+  ✓ 诊断信息里有兜底记录：兜底 3 次：试画 8508 ms→finish；修图单实测读回 253 ms→finish；试画 1055 ms→finish
+  ✓ 导出照样写出文件，不卡死：1.8 秒，321 KB
+  ✓ 导出的兜底记录带步骤与尺寸：分块合成 1/4（块 1024×1024，整图 1280×1707）261 ms；分块合成 2/4（块 256×1024，整图 1280×1707）269 ms
+  ✓ 没有页面异常
+
+[B2] 整站：导出卡在等待里时取消
+  ✓ 卡在等 GPU 时点取消，1 秒内生效：进度停在 scaleX(0) 时取消，42 ms 后回到可操作
+  ✓ 取消后不再等 GPU，也没有下载：取消后 1.5 秒内查栅栏 0 次
+  ✓ 取消之后再导出，正常写出文件
+  ✓ 没有页面异常
+
+全部通过。

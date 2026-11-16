@@ -57,7 +57,7 @@ async function run(name, launch) {
 
 (async () => {
   mkdirSync('tmp/本机', { recursive: true });
-  const srv = spawn(process.execPath, ['--env-file-if-exists=.env', 'apps/api/server.mjs'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--env-file-if-exists=.env', 'apps/api/server.mjs'], { env: { ...process.env, PORT: String(PORT), XH_ACCOUNTS: '0' }, stdio: 'ignore' });
   await new Promise((r) => setTimeout(r, 1200));
   const results = [];
   // 1. 本机装的 Chrome（真显卡）；没装就跳过

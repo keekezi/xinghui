@@ -5,6 +5,8 @@
 .git
 **/node_modules
 tmp/
+# 网页上保存的模型配置（含密钥）
+data/
 dist-preview/
 apps/web/dist/
 apps/web/dist-esbuild/

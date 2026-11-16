@@ -1,0 +1,17 @@
+已生成 dist-preview/星绘本地预览.html（1989 KB，含 D:\龙虾工作文档\agents\coder\星绘美学版\apps\web\public\samples\sample.jpg，只在本机用，不要提交或外发）
+  ✓ 本地预览带示例照片
+
+[一] 三套显卡方案（?gfx=a|b|c，?tier=high，样片 1280×1707）
+
+[二] 故障注入（?tier=low）
+  ✓ ⑨ 没有 WebGL2：不走示意显影，原因码 gpu-no-webgl2：{"st":"failed","code":"gpu-no-webgl2","developing":false,"cssGrade":true,"demoWord":true,"guide":false,"modelOn":false}
+  ✗ ⑨ 看片台是原片：没有 CSS 示意调色，页面上没有「示意效果」字样：{"code":"gpu-no-webgl2","developing":false,"cssGrade":true,"demoWord":true,"guide":false,"modelOn":false}
+  ✗ ⑨ 自动切到模型修图，看片台出引导卡「这台电脑跑不了本机修图」：{"code":"gpu-no-webgl2","developing":false,"cssGrade":true,"demoWord":true,"guide":false,"modelOn":false}
+  ✓ 命令面板「复制诊断信息」给出完整 JSON：2296 字
+
+[三] WebKit
+  - 本环境没有安装 Playwright 的 WebKit，跳过（browserType.launch: Executable doesn't exist at C:\Users\Administrator\AppData\Local\ms-playwright\webkit-2388\Playwright.exe）
+
+三套方案：
+失败 2 项。结果写到 tmp/robust/结果.json
+exit=1

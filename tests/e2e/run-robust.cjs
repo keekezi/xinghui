@@ -1,5 +1,6 @@
 // 稳健性验收：用 Playwright 的 addInitScript 注入故障，模拟真显卡 / 别的浏览器与 SwiftShader 的差异，
-// 断言都能出真成片（不是示意效果）；只有完全没有 WebGL2 时才退回示意效果，且文案准确。
+// 断言都能出真成片（不是示意效果）；只有完全没有 WebGL2 时本机修图才用不了：看片台显示原片（不叠假调色、不写「示意效果」），
+// 由模型修图接手（引导卡），原因码准确。
 // 用法：NODE_PATH=/opt/npm-tools/node_modules npm run test:robust
 // 需要测试样片 apps/web/public/samples/sample.jpg（构建本地预览时内联）。截图写到 tmp/robust/。
 //
@@ -14,7 +15,7 @@
 //   ⑥ OffscreenCanvas 未定义（页面与 Worker 里都没有）→ 主线程解码、Worker 分析
 //   ⑦ createImageBitmap 带选项时抛错（页面与 Worker）→ 主线程用 <img> 解码
 //   ⑧ EXT_color_buffer_float 与 half 都没有 → 只能走方案 C
-//   ⑨ 完全没有 webgl2 → 示意效果，文案「这台设备不支持图形加速」，原因码 gpu-no-webgl2
+//   ⑨ 完全没有 webgl2 → 不走示意显影，看片台是原片、没有 CSS 调色和「示意效果」字样，切到模型修图并出引导卡，原因码 gpu-no-webgl2
 //   ⑩ 出片后上下文丢失（WEBGL_lose_context）→ 自动重建，再次出真成片
 // 三、Playwright 自带的 webkit：本环境装了就跑一遍核心流程，没装就跳过并写明。
 const { execFileSync } = require('node:child_process');
@@ -121,9 +122,10 @@ async function openPage(browser, query, inits = []) {
   return { ctx, page, errors };
 }
 
-/** 等到「真成片」或「示意效果」二者之一 */
+/** 等到「真成片」「引擎不可用」「示意效果」三者之一（failed：引擎报了原因码且页面已就绪） */
 async function settle(page, timeout = 240000) {
   const h = await page.waitForFunction(() => {
+    if (document.querySelector('.app.is-ready') && window.__xh.diagnostics?.engine?.code) return 'failed';
     if (document.querySelector('.demo-note') && document.querySelector('.app.is-ready')) return 'demo';
     const a = window.__t.canvas('after'), b = window.__t.canvas('before');
     if (window.__xh.settled && a && b && a.width > 0 && a.width === b.width && window.__t.diff(a, b).mean > 0.5) return 'real';
@@ -247,9 +249,23 @@ function pixDiff(a, b) {
     if (!process.env.XH_ROBUST_ONLY || process.env.XH_ROBUST_ONLY.includes('⑨')) {
       const { ctx, page } = await openPage(browser, '?tier=low', [NO_WEBGL2]);
       const st = await settle(page, 60000);
-      const d = await page.evaluate(() => ({ note: document.querySelector('.demo-note')?.textContent, title: document.querySelector('.demo-note')?.getAttribute('title'), code: window.__xh.diagnostics.engine.code, toast: document.querySelector('.toast')?.textContent ?? null }));
-      check(st === 'demo' && d.note === '这台设备不支持图形加速，显示的是示意效果' && d.code === 'gpu-no-webgl2' && (d.title || '').includes('gpu-no-webgl2'),
-        '⑨ 没有 WebGL2：退回示意效果，文案准确，角标 title 带原因码', JSON.stringify(d));
+      // 方案 1.3 / 7.3：真实照片不再走示意显影。看片台显示原片，不叠 CSS 调色、不写「示意效果」；自动切到模型修图，中央是引导卡
+      await page.waitForTimeout(1500); // 等自动切换与引导卡出来
+      const d = await page.evaluate(() => {
+        const stage = document.querySelector('.stage');
+        const text = (stage?.textContent ?? '') + (document.querySelector('.toast')?.textContent ?? '');
+        return {
+          code: window.__xh.diagnostics.engine.code,
+          developing: !!document.querySelector('.app.is-developing'),
+          cssGrade: !!document.querySelector('.frame .graded, .frame .glow, .frame .grain, .frame .orton, .frame [class*="look-"]'),
+          demoWord: text.includes('示意效果'),
+          guide: /跑不了本机修图/.test(stage?.textContent ?? ''),
+          modelOn: !!document.querySelector('.mr-mode[data-mode="model"]'),
+        };
+      });
+      check(st === 'failed' && d.code === 'gpu-no-webgl2' && !d.developing, '⑨ 没有 WebGL2：不走示意显影，原因码 gpu-no-webgl2', JSON.stringify({ st, ...d }));
+      check(!d.cssGrade && !d.demoWord, '⑨ 看片台是原片：没有 CSS 示意调色，页面上没有「示意效果」字样', JSON.stringify(d));
+      check(d.guide && d.modelOn, '⑨ 自动切到模型修图，看片台出引导卡「这台电脑跑不了本机修图」', JSON.stringify(d));
       summary.faults['⑨'] = { name: '没有 WebGL2', result: st, code: d.code };
       // 命令面板：复制诊断信息（无头环境没有剪贴板权限时弹文本框）
       await page.keyboard.press('Control+k');

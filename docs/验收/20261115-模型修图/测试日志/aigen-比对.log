@@ -1,0 +1,3 @@
+# 一键改造与原 aigen/presets.ts 逐字比对（2026-11-15，C 包）
+# aigen/ 已按方案 7.4 删除；原文由删除前的构建产物 apps/web/dist-esbuild/assets/app-99f7b2248b.js 还原后比对（脚本 tmp/mr-c/cmp-aigen.mjs，任务结束后清理）
+比对 14 个方案、84 处字段：全部逐字一致；KEEP 一致

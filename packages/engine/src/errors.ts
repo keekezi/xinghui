@@ -39,6 +39,17 @@ export class GpuLostError extends GpuError {
   }
 }
 
+/**
+ * 等待被调用方取消（换了照片、点了取消导出）。不算出错：不是 EngineError，不触发显卡方案降级、导出缩小重试，
+ * 调用方按「已取消」处理。
+ */
+export class EngineAborted extends Error {
+  constructor(message = '已取消') {
+    super(message);
+    this.name = 'AbortError';
+  }
+}
+
 /** 任意错误 → { kind, code, message }。不是 EngineError 的一律算 process（不猜） */
 export function classifyError(e: unknown): { kind: EngineErrorKind; code: string; message: string } {
   if (e instanceof EngineError) return { kind: e.kind, code: e.code, message: e.message };

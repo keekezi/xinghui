@@ -312,7 +312,7 @@ const clearDevTimers = () => {
 // 不登记到 devTimers：被清掉的话等待的一方永远醒不来（照片也就关不掉）；过期与否由任务号判断
 export const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
-/** 示意显影（手绘示例、引擎失败时）：依次走过四个步骤，然后成片淡入 */
+/** 示意显影（只给手绘示例用）：依次走过四个步骤，然后成片淡入 */
 function developDemo() {
   clearDevTimers();
   set({ phase: 'developing', devStep: 0, panel: null, comparing: false, split: false, zoomed: false, past: [] });
@@ -491,8 +491,43 @@ function dropBroken(id: number) {
   toast(photos.length ? `「${item.name}」打不开，已移出这一批` : '这张图片打不开，换一张试试');
 }
 
+// ———————————————— 照片生命周期钩子（给模型修图用，方案 7.3） ————————————————
+
+type PhotoHookMap = { removed: (id: number) => void; reset: () => void; opened: (id: number, firstFrameMs: number) => void };
+type PhotoHookName = keyof PhotoHookMap;
+const hookListeners: { [K in PhotoHookName]: Set<PhotoHookMap[K]> } = { removed: new Set(), reset: new Set(), opened: new Set() };
+
+/**
+ * 照片生命周期钩子。别的模块直接给槽位赋值（photoHooks.removed = …），或用 addPhotoHook 多挂几个。
+ * removed：一张照片彻底离开这一批（打不开被移出、整批清空、移除后撤销期已过）。移除后还能撤销的那段时间不算。
+ * reset：整批清空（换一批、回到空状态、示例）。会先对每张触发 removed，再触发 reset。
+ * opened：一张照片在本机引擎里出了首帧，firstFrameMs 是从开始打开到首帧的毫秒数。
+ * 钩子里抛的错只打日志，不影响修图台。
+ */
+export const photoHooks: PhotoHookMap = { removed: () => {}, reset: () => {}, opened: () => {} };
+
+/** 追加挂一个钩子，返回取消函数（与 photoHooks 的槽位同时生效） */
+export function addPhotoHook<K extends PhotoHookName>(name: K, fn: PhotoHookMap[K]): () => void {
+  (hookListeners[name] as Set<PhotoHookMap[K]>).add(fn);
+  return () => {
+    (hookListeners[name] as Set<PhotoHookMap[K]>).delete(fn);
+  };
+}
+
+function emitHook<K extends PhotoHookName>(name: K, ...args: Parameters<PhotoHookMap[K]>) {
+  const all = [photoHooks[name], ...hookListeners[name]] as ((...a: Parameters<PhotoHookMap[K]>) => void)[];
+  for (const fn of all) {
+    try {
+      fn(...args);
+    } catch (e) {
+      console.warn(`[星绘] photoHooks.${name} 出错：`, e);
+    }
+  }
+}
+
 /** 放掉一张占用的文件、缩略图、撤销栈 */
 function forget(item: PhotoItem) {
+  emitHook('removed', item.id);
   analyzer.drop(item.id);
   forgetPatches(item.id);
   files.delete(item.id);
@@ -521,6 +556,7 @@ function resetBatch() {
   analyzer.clear();
   forgetRemoved();
   set({ photos: [], currentId: 0, past: [], auto: freshAuto(), ...defaultRecipe() });
+  emitHook('reset');
 }
 
 // ———————————————— 规则配方与 AI 微调 ————————————————
@@ -781,13 +817,15 @@ async function activate(id: number, keepPanel = false) {
       analysisMs: fromCache ? 0 : a.timings.total, gpuMs: tG - tA, firstFrameAt: tF - t0, mainMs: tG - tA,
       fullAt: null, fullAnalysisMs: null, fullGpuMs: null, measureMs: null,
     };
+    emitHook('opened', id, m.firstFrameAt);
     if (!fromCache) {
       await wait(120); // 只留一点让显影收尾，出片要快
       if (!alive()) return;
     }
     set({ phase: 'ready' });
     // 验证这套纹理在这块显卡上真能用（不阻塞主线程）；不行就降一级显卡方案重建
-    if (!(await verifySession(session))) {
+    // 换了照片就不必再等这一张的 GPU（等待循环每轮查一次；取消时抛出，由下面的 catch 按「已过期」丢弃）
+    if (!(await verifySession(session, { cancelled: () => !alive() }))) {
       if (alive()) void activate(id, true);
       return;
     }
@@ -797,7 +835,7 @@ async function activate(id: number, keepPanel = false) {
     await idle();
     if (!alive()) return;
     if (!session.measured) {
-      const mt = await session.measureAsync();
+      const mt = await session.measureAsync({ cancelled: () => !alive() });
       if (!alive()) return;
       m.measureMs = mt.totalMs;
       set({ report: session.report });
@@ -848,15 +886,19 @@ async function activate(id: number, keepPanel = false) {
       scheduleRecover();
       return;
     }
-    // 引擎不可用：退回示意效果，并说清楚原因（按错误类别，不猜报错文字）
+    // 引擎不可用：说清楚原因（按错误类别，不猜报错文字）。
+    // 真实照片不再走示意显影（假调色会让人误以为修好了），看片台显示原片，由模型修图接手；手绘示例仍在 loadSample 里走示意效果
     const note = fallbackReason(e);
     const code = reasonCode(e);
-    console.warn('[星绘] 修图引擎不可用，退回示意效果：', e);
+    console.warn('[星绘] 修图引擎不可用：', e);
     setEngineNote(note, code);
     set({ engine: 'failed', engineNote: note, engineCode: code });
     patchItem(id, { status: 'failed' });
-    developDemo();
-    toast(note);
+    clearDevTimers();
+    set({ phase: 'ready' });
+    // 设备级的原因（没有图形加速、浏览器缺功能）由模型修图看片台的引导卡和修图方式开关下的说明讲清楚，
+    // 这里不再弹一条内容相同的提示条；照片本身处理不了这类单张问题仍然提示
+    if (c.kind !== 'gpu' && c.kind !== 'browser') toast(note);
   }
 }
 
@@ -1054,12 +1096,15 @@ export function stepPhoto(dir: 1 | -1) {
   const { photos } = get();
   const next = photos[currentIndex() + dir];
   if (photos.length > 1 && next) void activate(next.id);
+  // 翻到头了说一声，免得以为按键没反应
+  else if (photos.length > 1) toast(dir > 0 ? '已经是最后一张' : '已经是第一张');
 }
 
 /** 最近一次移除的那张，供提示条上的「撤销」放回（只保留一层） */
 let removed: { item: PhotoItem; file: File; past: Snapshot[]; index: number } | null = null;
 function forgetRemoved() {
   if (!removed) return;
+  emitHook('removed', removed.item.id);
   revoke(removed.item.thumb);
   revoke(removed.item.done);
   removed = null;

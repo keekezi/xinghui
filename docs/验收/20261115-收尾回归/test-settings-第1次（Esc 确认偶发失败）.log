@@ -1,0 +1,61 @@
+
+> xinghui-aesthetic@0.5.0 test:settings
+> node tests/e2e/run-settings.cjs
+
+构建前端（vite build → tmp/settings-e2e/dist）
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+设置窗口
+  ✓ window.__xhShell 上有 openSettings / openAiGen（模型精修的别名）
+  ✓ 看到两张生图卡（主用、备用）
+  ✓ 备用卡默认名是「Seedream（备用）」
+  ✓ 打开后焦点在窗口里
+  ✓ 已存的密钥只显示末四位：已保存，末四位 ••••abcd
+  ✓ 密钥输入框是空的（浏览器拿不到密钥）
+  ✓ 没有改动时「保存」是灰的
+  ✓ 页脚只显示配置文件名，不显示服务器上的完整路径：配置文件：config.json，保存在服务器上。
+  ✓ 完整路径在悬停提示（title）里
+  ✓ 备用没配好时「自动换备用」置灰并说明原因：备用还没有填密钥，配好并启用后才能打开。
+  ✓ 改了以后底栏提示有未保存的改动
+  ✓ 保存的补丁只含改动的字段、不带密钥：{"image":{"providers":[{"id":"primary","model":"gpt-image-2"}]}}
+  ✓ 保存后表单回到「没有改动」
+  ✓ 保存后底栏写「已保存，立即生效」
+  ✓ 同时弹出提示条 toast
+  ✓ 测试连接显示连通、耗时、模型在列表里：连通，用时 137 毫秒。上游的模型列表里有「gpt-image-2」。
+  ✓ 测试后模型名有候选列表
+  ✓ 测试请求带对了 target / providerId
+  ✓ 有未保存改动时按钮变成「保存并测试」
+  ✓ 先保存了改动，再发的测试
+  ✓ 模型不在上游列表里时如实说明
+  ✓ 接口地址不是 http(s) 开头时报错
+  ✓ 生图超时小于 10 秒时报错
+  ✓ 有校验错误时不提交
+  ✓ 「放弃改动」恢复成服务器上的值
+  ✓ 备用卡的补丁带新密钥和改动字段：{"image":{"providers":[{"id":"backup","key":"sk-seedream-9z8y","base":"https://ark.example/api/v3","model":"doubao-seedream-4-0","enabled":true}]}}
+  ✓ 保存后密钥框清空，只显示末四位
+  ✓ 备用配好后「自动换备用」可以打开
+  ✓ 主用模型、自动切换的补丁：{"image":{"active":"backup","fallback":true}}
+  ✓ bad_config 的中文说明显示在备用卡上
+  ✓ 清除密钥先问一次，还没有变成改动
+  ✓ 清除密钥的补丁是 key: null：{"image":{"providers":[{"id":"backup","key":null}]}}
+  ✓ 视觉模型的测试连接
+  ✗ 有未保存改动时按 Esc 先确认
+  ✗ 再按 Esc 收起确认，窗口还在
+  ✗ 点遮罩同样先确认
+
+脚本中断： locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('.set-ask-keep')[22m
+
+    at settingsFlow (D:\龙虾工作文档\agents\coder\星绘美学版\tests\e2e\run-settings.cjs:296:39)
+    at async D:\龙虾工作文档\agents\coder\星绘美学版\tests\e2e\run-settings.cjs:462:5 {
+  log: [ "  - waiting for locator('.set-ask-keep')" ],
+  name: 'TimeoutError'
+}
+
+4 项没过
+EXIT 1

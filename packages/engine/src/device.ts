@@ -17,7 +17,7 @@
 //
 // 上下文丢失（webglcontextlost）：阻止默认行为、标记设备作废、通知界面（onGpuEvent）；下次 getDevice 新建画布和上下文。
 import { GLContext, SHADER_HEAD } from './gl';
-import { Gpu, GLSL_UPSAMPLE, type GpuFormats, type Program, type TexFormat } from './gpu';
+import { FENCE_TIMEOUT_MS, Gpu, GLSL_UPSAMPLE, type GpuFormats, type Program, type TexFormat, type WaitNote } from './gpu';
 import { EvenSkinGPU, evenSkinFragments } from './evenSkin';
 import { gradeFragment } from './grade';
 import { codecGlsl } from './codec';
@@ -116,6 +116,13 @@ export type GpuEvent = { type: 'lost' | 'restored' | 'downgraded'; generation: n
 let device: (GpuDevice & { kill(): void }) | null = null;
 let generation = 0;
 let tierCache: Pick<DeviceProfile, 'tier' | 'forced' | 'cores' | 'memory' | 'score' | 'reasons' | 'probeMs' | 'software'> | null = null;
+/** 已作废的设备上发生过的栅栏兜底（设备重建后诊断信息里仍看得到） */
+const waitLog: WaitNote[] = [];
+function keepWaitNotes(d: GpuDevice | null) {
+  if (!d) return;
+  for (const n of d.gpu.waitNotes) if (!waitLog.includes(n)) waitLog.push(n);
+  while (waitLog.length > 24) waitLog.shift();
+}
 /** 降级后从哪一套开始试 */
 let planFloor = 0;
 const history: PlanAttempt[] = [];
@@ -351,6 +358,7 @@ function makeDevice(): GpuDevice & { kill(): void } {
 /** 取共用设备（第一次调用时创建上下文、选方案、计时、分档）。上下文丢失或降级后会重建。不支持时抛 EngineError。 */
 export function getDevice(): GpuDevice {
   if (device && !device.dead) return device;
+  keepWaitNotes(device);
   device = null;
   device = makeDevice();
   return device;
@@ -367,7 +375,7 @@ export function downgradePlan(reason: string): boolean {
   history.push({ plan: cur, ok: false, reason: `会话出错后降级：${reason}`, at: Date.now() });
   if (idx >= 2) return false;
   planFloor = idx + 1;
-  if (device) { device.kill(); device = null; }
+  if (device) { keepWaitNotes(device); device.kill(); device = null; }
   emit({ type: 'downgraded', generation, detail: reason });
   return true;
 }
@@ -391,6 +399,12 @@ export function gpuDiagnostics() {
     caps: lastCaps ? { ...lastCaps, extensions: [...lastCaps.extensions] } : null,
     readPaths: device ? Object.fromEntries(device.gpu.readPaths) : {},
     readNotes: device ? [...device.gpu.readNotes] : [],
+    /** 栅栏等待：次数、最久一次、走过兜底（超时后 flush / 同步等完）或被取消的那几次 */
+    waits: {
+      ...(device ? device.gpu.waitStats : { count: 0, maxMs: 0, fallbacks: 0, fenceDead: false }),
+      timeoutMs: FENCE_TIMEOUT_MS,
+      notes: [...waitLog, ...(device ? device.gpu.waitNotes.filter((n) => !waitLog.includes(n)) : [])].slice(-24).map((n) => ({ ...n, glErrors: [...n.glErrors] })),
+    },
     contextLost: lostCount,
     generation,
   };

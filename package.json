@@ -1,10 +1,10 @@
 {
   "name": "xinghui-aesthetic",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.6.0",
   "type": "module",
   "engines": {
-    "node": ">=22.9"
+    "node": ">=22.13"
   },
   "workspaces": [
     "apps/*",
@@ -26,6 +26,7 @@
     "test:recipe": "node tests/recipe/run-recipe.cjs",
     "test:api": "node tests/api/run-api.cjs",
     "test:static": "node tests/api/run-static.cjs",
+    "test:accounts": "node tests/api/run-accounts.cjs",
     "api": "node apps/api/server.mjs",
     "start": "node --env-file-if-exists=.env apps/api/server.mjs",
     "serve": "npm run build && npm start",
@@ -35,7 +36,24 @@
     "test:robust": "node tests/e2e/run-robust.cjs",
     "test:export": "node tests/e2e/run-export.cjs",
     "test:qc": "node tests/qc/run-qc.cjs",
-    "test:patch": "node tests/e2e/run-patch.cjs"
+    "test:patch": "node tests/e2e/run-patch.cjs",
+    "check:library": "node scripts/check-prompt-library.mjs",
+    "test:library": "node tests/txt2img/run-library.cjs",
+    "test:t2i-core": "node tests/txt2img/run-core.cjs",
+    "test:t2i-db": "node tests/txt2img/run-db.cjs",
+    "test:composer": "node tests/txt2img/run-composer.cjs",
+    "test:assets": "node tests/txt2img/run-assets.cjs",
+    "test:settings": "node tests/e2e/run-settings.cjs",
+    "test:fence": "node tests/e2e/run-fence.cjs",
+    "test:mretouch": "node tests/e2e/run-mretouch.cjs",
+    "test:mretouch-store": "node tests/mretouch/run-store.cjs",
+    "test:retouch-compile": "node tests/mretouch/run-compile.cjs",
+    "check:retouch-catalog": "node scripts/check-retouch-catalog.mjs",
+    "test:mretouch-guard": "node tests/mretouch/run-guard.cjs",
+    "test:mretouch-runner": "node tests/mretouch/run-runner.cjs",
+    "test:mretouch-core": "npm run test:mretouch-store && npm run test:retouch-compile && npm run check:retouch-catalog && npm run test:mretouch-guard && npm run test:mretouch-runner",
+    "test:admin": "node tests/e2e/run-admin.cjs",
+    "test:admin-real": "node tests/e2e/run-admin.cjs --real"
   },
   "devDependencies": {
     "esbuild": "^0.28.0",

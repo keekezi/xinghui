@@ -15,8 +15,8 @@ import { gradeUniforms, type GradeStats } from './grade';
 import { downsampleForRelight, relightLogGain } from './relight';
 import { computeStats, opaque, packHeal, RELIGHT_LONG_EDGE, type Analysis, type AnalysisStats, type RelightMap, type Tier } from './analyze';
 import { ensureCanvas, getDevice, shrinkCanvas, type GpuDevice } from './device';
-import type { Tex } from './gpu';
-import { EngineError, GpuError, GpuLostError } from './errors';
+import type { Tex, WaitOptions } from './gpu';
+import { EngineAborted, EngineError, GpuError, GpuLostError } from './errors';
 import { WORK_LONG_EDGE, type ParseResult, type Parser, type RenderParams, type Report, type Session, type Spot } from './types';
 
 /** 祛瑕模块的接口（由 blemish.ts 提供，依赖注入）。lin 为线性光 RGB 3 通道，长度 width*height*3。 */
@@ -149,8 +149,9 @@ function gradeInputs(s: GpuSet, params: RenderParams, stats: GradeStats, ow: num
  * 会话建好后的试画：在人脸（没有就是画面中心）取一小块，strength=0 时必须和原片逐字节差 ≤ 1（合成的恒等性），
  * strength=0.7 时不能是一片黑或和原片差得离谱（采样不到浮点纹理时 even 读成 0，会把皮肤压成黑色）。
  * 两块都很小（8×8）。先提交、用栅栏等 GPU 做完再读回，主线程不干等。也查积压的 GL 错误。
+ * 等待有总超时与兜底、可取消（wait，见 gpu.ts 的 WaitOptions）。
  */
-async function verifySet(d: GpuDevice, s: GpuSet, a: Analysis): Promise<void> {
+async function verifySet(d: GpuDevice, s: GpuSet, a: Analysis, wait?: WaitOptions): Promise<void> {
   const W = s.width, H = s.height;
   const n = Math.min(8, W, H);
   const f = a.faceBox;
@@ -163,7 +164,7 @@ async function verifySet(d: GpuDevice, s: GpuSet, a: Analysis): Promise<void> {
   try {
     gpu.run(d.grade(), t0, s.inputs, gradeInputs(s, base, stats, W, H, [x, y], n));
     gpu.run(d.grade(), t1, s.inputs, gradeInputs(s, { ...base, strength: 0.7 }, stats, W, H, [x, y], n));
-    await gpu.settle();
+    await gpu.settle({ step: '试画', size: `${W}×${H}（${a.tier}）`, ...wait });
     if (d.dead) throw new GpuLostError();
     gpu.throwIfError('上传与准备纹理、试画');
     const id = gpu.readBytes(t0), on = gpu.readBytes(t1);
@@ -205,7 +206,7 @@ export interface PipelineSessionApi extends Session {
   /** 修图单的实测（色块下降、纹理保留）。同一张照片只算一次（结果记在分析结果上）。返回耗时（毫秒）。同步读回。 */
   measure(): number;
   /** 同 measure，但读回不阻塞主线程。返回主线程上提交命令的耗时与总耗时（毫秒）。 */
-  measureAsync(): Promise<{ mainMs: number; totalMs: number }>;
+  measureAsync(wait?: WaitOptions): Promise<{ mainMs: number; totalMs: number }>;
   /** 是否已有实测数字 */
   readonly measured: boolean;
   /** 设备（上下文）已作废，纹理都不在了 */
@@ -221,9 +222,9 @@ export interface PipelineSessionApi extends Session {
    * 验证这一套纹理在这块显卡上真的能用（GL 报错、两小块试画），不阻塞主线程。出片后调用。
    * 失败抛 GpuError（调用方降一级显卡方案重建会话）。同一套纹理只验一次。
    */
-  verify(): Promise<void>;
-  /** 整图合成成 RGBA 像素（分块，不经过共用画布） */
-  renderPixels(params: RenderParams, onProgress?: (f: number) => void): Promise<{ data: Uint8ClampedArray; width: number; height: number }>;
+  verify(wait?: WaitOptions): Promise<void>;
+  /** 整图合成成 RGBA 像素（分块，不经过共用画布）。wait：等 GPU 的超时与取消 */
+  renderPixels(params: RenderParams, onProgress?: (f: number) => void, wait?: WaitOptions): Promise<{ data: Uint8ClampedArray; width: number; height: number }>;
 }
 
 class PipelineSession implements PipelineSessionApi {
@@ -308,10 +309,10 @@ class PipelineSession implements PipelineSessionApi {
   get source(): Analysis { return this.analysis; }
 
   private verified: GpuSet | null = null;
-  async verify(): Promise<void> {
+  async verify(wait?: WaitOptions): Promise<void> {
     const s = this.set;
     if (!s || this.verified === s) return;
-    await verifySet(this.dev, s, this.analysis);
+    await verifySet(this.dev, s, this.analysis, wait);
     this.verified = s;
   }
 
@@ -340,12 +341,12 @@ class PipelineSession implements PipelineSessionApi {
     return now() - t;
   }
 
-  async measureAsync(): Promise<{ mainMs: number; totalMs: number }> {
+  async measureAsync(wait?: WaitOptions): Promise<{ mainMs: number; totalMs: number }> {
     if (this.dev.dead) throw new GpuLostError();
     const a = this.analysis, s = this.set;
     if (!s || this.measured || !s.even) return { mainMs: 0, totalMs: 0 };
     const t = now();
-    const p = this.dev.bands.measureAsync(s.orig, s.even, a.iod);
+    const p = this.dev.bands.measureAsync(s.orig, s.even, a.iod, wait);
     const mainMs = now() - t;
     const m = await p;
     a.gpu = { ...a.gpu, ...m };
@@ -414,9 +415,9 @@ class PipelineSession implements PipelineSessionApi {
   }
 
   /** 整图合成成 RGBA 像素（分块画到 RGBA8 纹理再读回，不经过共用画布），行 0 = 图像顶部 */
-  async renderPixels(params: RenderParams, onProgress?: (f: number) => void): Promise<{ data: Uint8ClampedArray; width: number; height: number }> {
+  async renderPixels(params: RenderParams, onProgress?: (f: number) => void, wait?: WaitOptions): Promise<{ data: Uint8ClampedArray; width: number; height: number }> {
     if (!this.set) throw new Error('会话已释放');
-    return renderSetPixels(this.dev, this.set, params, this.stats, onProgress);
+    return renderSetPixels(this.dev, this.set, params, this.stats, onProgress, wait);
   }
 
   dispose(): void {
@@ -437,7 +438,7 @@ export const QC_EDGE = 192;
 /** 分块合成的块边长 */
 export const EXPORT_TILE = 1024;
 
-async function renderSetPixels(d: GpuDevice, s: GpuSet, params: RenderParams, stats: GradeStats, onProgress?: (f: number) => void) {
+async function renderSetPixels(d: GpuDevice, s: GpuSet, params: RenderParams, stats: GradeStats, onProgress?: (f: number) => void, wait?: WaitOptions) {
   const W = s.width, H = s.height;
   const data = new Uint8ClampedArray(W * H * 4);
   const tiles: [number, number][] = [];
@@ -450,7 +451,7 @@ async function renderSetPixels(d: GpuDevice, s: GpuSet, params: RenderParams, st
     const t = d.gpu.tex(w, h, 'rgba8');
     try {
       d.gpu.run(d.grade(), t, s.inputs, gradeInputs(s, params, stats, W, H, [x, y], h));
-      await d.gpu.settle();
+      await d.gpu.settle({ step: `分块合成 ${i + 1}/${tiles.length}`, size: `块 ${w}×${h}，整图 ${W}×${H}`, ...wait });
       if (d.dead) throw new GpuLostError();
       const buf = d.gpu.readBytes(t);
       for (let j = 0; j < h; j++) data.set(buf.subarray((h - 1 - j) * w * 4, (h - j) * w * 4), ((y + j) * W + x) * 4);
@@ -460,6 +461,7 @@ async function renderSetPixels(d: GpuDevice, s: GpuSet, params: RenderParams, st
     onProgress?.((i + 1) / tiles.length);
     // 每块之间让出主线程：界面能更新进度、不卡死
     if (i < tiles.length - 1) await new Promise<void>((r) => setTimeout(r, 0));
+    if (wait?.signal?.aborted || wait?.cancelled?.()) throw new EngineAborted();
   }
   d.gpu.throwIfError('分块合成');
   return { data, width: W, height: H };
@@ -468,18 +470,19 @@ async function renderSetPixels(d: GpuDevice, s: GpuSet, params: RenderParams, st
 /**
  * 原尺寸导出：拿一档（通常是导出分辨率的）分析结果临时建一套纹理（匀肤等在这个分辨率上重做），分块合成成像素后立即释放。
  * 与会话共用设备与着色器，不登记为存活会话。显存不够时抛 GpuError（调用方降尺寸重试）。
+ * wait：等 GPU 的超时与取消（取消时抛 EngineAborted，临时纹理照常释放）。
  */
-export async function renderAnalysisPixels(a: Analysis, params: RenderParams, onProgress?: (stage: 'gpu' | 'tiles', f: number) => void):
+export async function renderAnalysisPixels(a: Analysis, params: RenderParams, onProgress?: (stage: 'gpu' | 'tiles', f: number) => void, wait?: WaitOptions):
     Promise<{ data: Uint8ClampedArray; width: number; height: number }> {
   const d = getDevice();
   onProgress?.('gpu', 0);
   const set = buildGpuSet(d, a);
   try {
-    await verifySet(d, set, a);
+    await verifySet(d, set, a, { step: '导出试画', ...wait });
     onProgress?.('gpu', 1);
     await new Promise<void>((r) => setTimeout(r, 0));
     const stats = gradeStatsOf(a.stats, Math.max(a.width, a.height), a.relight);
-    return await renderSetPixels(d, set, params, stats, (f) => onProgress?.('tiles', f));
+    return await renderSetPixels(d, set, params, stats, (f) => onProgress?.('tiles', f), wait);
   } finally {
     if (!d.dead) d.gpu.free(...set.textures);
   }

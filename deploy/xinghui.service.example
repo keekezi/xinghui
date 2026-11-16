@@ -17,7 +17,7 @@ WorkingDirectory=/opt/xinghui
 # 密钥等配置都在 .env（权限设成 600，属主 xinghui）。放在 Nginx 后面时 .env 里要有 XH_TRUST_PROXY=1、XH_HOST=127.0.0.1
 EnvironmentFile=/opt/xinghui/.env
 Environment=NODE_ENV=production
-# Node 的路径以 `command -v node` 为准（需要 22.9 以上）
+# Node 的路径以 `command -v node` 为准（需要 22.13 以上：账号数据库用 Node 自带的 node:sqlite；推荐 24）
 ExecStart=/usr/bin/node apps/api/server.mjs
 Restart=on-failure
 RestartSec=3
@@ -25,13 +25,15 @@ RestartSec=3
 KillSignal=SIGTERM
 TimeoutStopSec=20
 
-# 加固：服务端不写任何文件（无数据库、无上传存储）
+# 加固：服务端只写 data/ 目录——网页「设置」保存的模型配置 data/config.json、账号数据库 data/xinghui.db 及其 -wal / -shm 文件
+# （先建好目录：mkdir -p /opt/xinghui/data && chown xinghui:xinghui /opt/xinghui/data）。XH_DB_FILE 改到别处时，ReadWritePaths 也要加上那个目录
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
 ReadOnlyPaths=/opt/xinghui
+ReadWritePaths=/opt/xinghui/data
 
 [Install]
 WantedBy=multi-user.target

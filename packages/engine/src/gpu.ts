@@ -12,7 +12,7 @@
 // - 方案 C（packed）：浮点纹理物理上是 RGBA8、宽度翻倍，见 codec.ts。
 import type { GLContext } from './gl';
 import { codecGlsl, halvesToFloats, unpackHalfTexture, packHalfTexture } from './codec';
-import { drainGlErrors, GpuError, GpuLostError } from './errors';
+import { drainGlErrors, EngineAborted, GpuError, GpuLostError } from './errors';
 import { SHADER_HEAD } from './gl';
 
 export type TexFormat = 'rgba8' | 'rgba16f' | 'rgba32f' | 'r16f' | 'r32f';
@@ -37,6 +37,66 @@ export interface GpuFormats {
 }
 
 export type ReadPath = 'float' | 'half' | 'pack' | 'bytes';
+
+// ———— 等 GPU（栅栏）————
+//
+// 正常路径：fenceSync 之后 flush，每 FENCE_POLL_MS 查一次 clientWaitSync(sync, 0, 0)，不阻塞主线程。
+// 保险：等满 FENCE_TIMEOUT_MS 仍没有信号时依次兜底——
+//   1. 再 flush 一次，多等 FENCE_FLUSH_GRACE_MS（栅栏之后的命令没送到 GPU 进程时，这一步就够了）；
+//   2. gl.finish() 加一次 1×1 的同步读回（浏览器的 finish 不保证真的等完，同步读回一定等完），然后照常往下走；
+//   3. 同步等完之后上下文丢了由调用方抛 GpuLostError，积压了 GL 错误抛 GpuError('gpu-gl-error')；
+//      栅栏自己报 WAIT_FAILED 也走第 2 步。
+// 每一轮都查取消（AbortSignal 或回调），取消时抛 EngineAborted。走过兜底的等待记进 Gpu.waitNotes（诊断信息里看得到）。
+
+/** 栅栏等待的总超时（毫秒）。超过后走兜底，不再无限等 */
+export const FENCE_TIMEOUT_MS = 8000;
+/** 超时后再 flush 一次、多等的时间（毫秒） */
+export const FENCE_FLUSH_GRACE_MS = 500;
+/** 查栅栏的间隔（毫秒） */
+export const FENCE_POLL_MS = 8;
+/**
+ * 栅栏已经确认靠不住之后（超时过一次，而同步等完只花了不到 FENCE_DEAD_FINISH_MS，说明 GPU 早就做完、只是信号不来），
+ * 后面的等待只等这么久就直接同步等完，不再每次都等满总超时（原尺寸导出有十几块，每块等 8 秒不可接受）。
+ * 之后只要有一次栅栏正常给了信号，就恢复原来的总超时。
+ */
+export const FENCE_DEAD_TIMEOUT_MS = 250;
+export const FENCE_DEAD_FINISH_MS = 1000;
+
+export interface WaitOptions {
+  /** 总超时（毫秒），默认 FENCE_TIMEOUT_MS */
+  timeoutMs?: number;
+  /** 取消信号：aborted 后下一轮（≤ FENCE_POLL_MS）抛 EngineAborted */
+  signal?: AbortSignal;
+  /** 取消检查：每一轮调用一次，返回 true 时抛 EngineAborted */
+  cancelled?: () => boolean;
+  /** 这一步是什么（诊断用），如「导出分块 3/12」 */
+  step?: string;
+  /** 这一步在画 / 读的纹理尺寸（诊断用），如「1024×1024 rgba8」 */
+  size?: string;
+}
+
+/** 一次走了兜底（或被取消）的栅栏等待 */
+export interface WaitNote {
+  at: string;
+  /** 哪一步 */
+  step: string;
+  /** 等了多久（毫秒，含兜底） */
+  waitedMs: number;
+  /** 查了多少轮 */
+  polls: number;
+  /** 怎么收的场：flush = 再 flush 后等到了；finish = 同步等完；lost = 上下文丢了；error = 同步等完后有 GL 错误；aborted = 调用方取消 */
+  outcome: 'flush' | 'finish' | 'lost' | 'error' | 'aborted';
+  /** 走到兜底的原因：timeout = 超时；wait-failed = clientWaitSync 报 WAIT_FAILED；none = 没走兜底（只是被取消） */
+  reason: 'timeout' | 'wait-failed' | 'none';
+  /** 兜底时取到的 GL 错误 */
+  glErrors: string[];
+  /** 纹理尺寸 */
+  size: string;
+  /** 同步等完那一步花的时间（毫秒；没走到为 0） */
+  finishMs: number;
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export class Program {
   private readonly locs = new Map<string, WebGLUniformLocation | null>();
@@ -268,18 +328,123 @@ export class Gpu {
   }
   private freeRaw(t: Tex): void { this.gl.deleteTexture(t.tex); }
 
-  /** 等 GPU 把已提交的命令做完（栅栏 + 每 8 ms 查一次），不阻塞主线程 */
-  async settle(): Promise<void> {
+  /** 走过兜底或被取消的栅栏等待（最多留 16 条，诊断用） */
+  readonly waitNotes: WaitNote[] = [];
+  /** 栅栏等待的计数（诊断用）：一共等了几次、最久一次多少毫秒、几次走了兜底 */
+  readonly waitStats = { count: 0, maxMs: 0, fallbacks: 0, fenceDead: false };
+  private scratch: WebGLTexture | null = null;
+
+  private note(n: WaitNote): void {
+    this.waitNotes.push(n);
+    while (this.waitNotes.length > 16) this.waitNotes.shift();
+  }
+
+  /**
+   * 同步等 GPU 做完：finish 之后从一张 1×1 的 RGBA8 纹理读 1 个像素（读回必须等前面的命令全部做完）。
+   * 会阻塞主线程，只在栅栏兜底时用。返回取到的 GL 错误（错误队列已清空）。
+   */
+  private finishSync(): string[] {
     const { gl } = this;
+    gl.finish();
+    if (gl.isContextLost()) return [];
+    if (!this.scratch) {
+      this.scratch = gl.createTexture();
+      if (this.scratch) {
+        gl.bindTexture(gl.TEXTURE_2D, this.scratch);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      }
+    }
+    if (this.scratch) {
+      // 帧缓冲的挂载点每次用之前都会重新挂（attach / run），这里改掉不影响别人
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.scratch, 0);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    }
+    return drainGlErrors(gl);
+  }
+
+  /**
+   * 等一个栅栏：每 FENCE_POLL_MS 查一次，不阻塞主线程；有总超时与兜底（见文件头「等 GPU」一节）。
+   * 上下文丢失时正常返回（调用方接着查 dead / isContextLost）；取消抛 EngineAborted；兜底后有 GL 错误抛 GpuError。
+   */
+  private async waitSync(sync: WebGLSync, opts: WaitOptions | undefined, fallbackStep: string): Promise<void> {
+    const { gl } = this;
+    const dead = this.waitStats.fenceDead;
+    const timeout = Math.max(0, Math.min(opts?.timeoutMs ?? FENCE_TIMEOUT_MS, dead ? FENCE_DEAD_TIMEOUT_MS : Infinity));
+    const grace = dead ? 0 : FENCE_FLUSH_GRACE_MS;
+    const t0 = performance.now();
+    const step = opts?.step ?? fallbackStep;
+    let polls = 0, flushed = false, reason: WaitNote['reason'] = 'none';
+    const done = (outcome: WaitNote['outcome'], glErrors: string[] = [], finishMs = 0) => {
+      this.note({ at: new Date().toISOString(), step, waitedMs: Math.round(performance.now() - t0), polls, outcome, reason, glErrors, size: opts?.size ?? '', finishMs: Math.round(finishMs) });
+    };
+    const stat = () => {
+      const ms = performance.now() - t0;
+      this.waitStats.count++;
+      if (ms > this.waitStats.maxMs) this.waitStats.maxMs = Math.round(ms);
+    };
+    for (;;) {
+      if (opts?.signal?.aborted || opts?.cancelled?.()) {
+        // 取消是常事（换照片）：只有已经等了很久或走过兜底的才值得记
+        if (flushed || performance.now() - t0 >= 1000) done('aborted');
+        throw new EngineAborted();
+      }
+      const st = gl.clientWaitSync(sync, 0, 0);
+      polls++;
+      if (st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED) {
+        if (flushed) done('flush');
+        this.waitStats.fenceDead = false;
+        return stat();
+      }
+      if (gl.isContextLost()) {
+        if (flushed) done('lost');
+        return stat();
+      }
+      const waited = performance.now() - t0;
+      if (st === gl.WAIT_FAILED) reason = 'wait-failed';
+      else if (!flushed && waited >= timeout) {
+        // 兜底 1：再 flush 一次，多等一小段
+        reason = 'timeout';
+        flushed = true;
+        this.waitStats.fallbacks++;
+        gl.flush();
+      }
+      if (st === gl.WAIT_FAILED || (flushed && waited >= timeout + grace)) {
+        // 兜底 2：同步等完，然后照常往下走
+        if (!flushed) this.waitStats.fallbacks++;
+        const tf = performance.now();
+        const errs = this.finishSync();
+        const finishMs = performance.now() - tf;
+        stat();
+        if (gl.isContextLost()) return done('lost', errs, finishMs);
+        // 同步等完几乎不花时间：GPU 早就做完了，是栅栏信号不来。记下来，后面的等待不再等满总超时
+        if (reason === 'timeout' && finishMs < FENCE_DEAD_FINISH_MS) this.waitStats.fenceDead = true;
+        if (errs.length) {
+          done('error', errs, finishMs);
+          throw new GpuError('gpu-gl-error', `${step}：等 GPU 超时，同步等完后有 GL 错误：${errs.join(', ')}`, { waitedMs: Math.round(performance.now() - t0), size: opts?.size });
+        }
+        return done('finish', errs, finishMs);
+      }
+      await sleep(FENCE_POLL_MS);
+    }
+  }
+
+  /**
+   * 等 GPU 把已提交的命令做完（栅栏 + 每 8 ms 查一次），不阻塞主线程。
+   * 有总超时与兜底，每轮检查取消（见 WaitOptions）。上下文丢失时正常返回，调用方接着查。
+   */
+  async settle(opts?: WaitOptions): Promise<void> {
+    const { gl } = this;
+    if (opts?.signal?.aborted || opts?.cancelled?.()) throw new EngineAborted();
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    // 栅栏之后必须 flush：否则栅栏停在本进程的命令缓冲里，GPU 进程看不到
     gl.flush();
     if (!sync) return;
     try {
-      for (;;) {
-        const st = gl.clientWaitSync(sync, 0, 0);
-        if (st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED || st === gl.WAIT_FAILED || gl.isContextLost()) return;
-        await new Promise<void>((r) => setTimeout(r, 8));
-      }
+      await this.waitSync(sync, opts, 'settle');
     } finally {
       gl.deleteSync(sync);
     }
@@ -296,8 +461,9 @@ export class Gpu {
   /**
    * 异步读回（像素打包缓冲 + 栅栏）：主线程只提交命令，GPU 做完之前不等它（每 8 ms 查一次栅栏）。
    * 用在「修图单实测」这种不急的读回上。读回方法沿用同步读回试出来的那条路（没试过就先用 1×1 试一次）。
+   * 等待有总超时与兜底、可取消（见 WaitOptions）。
    */
-  async readAsync(t: Tex): Promise<Float32Array> {
+  async readAsync(t: Tex, opts?: WaitOptions): Promise<Float32Array> {
     const { gl } = this;
     let src = t, path: ReadPath = 'bytes', tmp: Tex | null = null;
     if (!t.packed && t.fmt !== 'rgba8') {
@@ -318,13 +484,7 @@ export class Gpu {
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     try {
-      if (sync) {
-        for (;;) {
-          const st = gl.clientWaitSync(sync, 0, 0);
-          if (st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED || st === gl.WAIT_FAILED || gl.isContextLost()) break;
-          await new Promise<void>((r) => setTimeout(r, 8));
-        }
-      }
+      if (sync) await this.waitSync(sync, { size: `${t.w}×${t.h} ${t.fmt}`, ...opts }, 'readAsync');
       if (gl.isContextLost()) throw new GpuLostError();
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf);
       let out: Float32Array;
@@ -339,6 +499,8 @@ export class Gpu {
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       return out;
     } finally {
+      // 出错时也把像素打包缓冲的绑定解开（留着会让之后的同步读回全部报 INVALID_OPERATION）
+      if (!gl.isContextLost()) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       if (sync) gl.deleteSync(sync);
       gl.deleteBuffer(buf);
       if (tmp) this.freeRaw(tmp);
@@ -348,6 +510,7 @@ export class Gpu {
   dispose(): void {
     for (const t of this.owned.keys()) this.gl.deleteTexture(t);
     this.owned.clear();
+    if (this.scratch) { this.gl.deleteTexture(this.scratch); this.scratch = null; }
     this.gl.deleteFramebuffer(this.fbo);
   }
 }

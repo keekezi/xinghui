@@ -1,0 +1,336 @@
+/* 文生图工作台的骨架：两版布局的网格、抽屉、输入坞、导轨与页签、提示条、窄屏。
+   同一份 DOM，由根元素的 data-layout（darkroom 暗房 / studio 影楼）决定摆位：
+     暗房   导轨 56 | 画布（输入坞悬浮在下沿，库与参数是贴边抽屉）| 参数贴边条 44，底部是底片条
+     影楼   二级页签一行，下面库 300 | 提示词卡片 + 结果卡片 | 参数与队列 320，三栏常驻
+   断点：≤ 760 单栏加底部页签；影楼 761–1180 左栏收成抽屉。
+   颜色只引用变量；动效始终开启。动效参数取自 Motion Prompt（MIT © 2026 Shohei Ohtaki），编号写在各处注释里。 */
+
+.t2i {
+  position: relative; display: grid; height: 100%; min-width: 0; min-height: 0; overflow: hidden; overflow: clip; color: var(--text);
+  grid-template-columns: minmax(0, 1fr);
+  /* 整个工作台入场：Motion Prompt #092 Page transition */
+  animation: t2i-fade 0.35s var(--ease-out-cubic) both;
+}
+.t2i-banners { grid-area: ban; }
+.t2i-rail, .t2i-tabs { grid-area: nav; }
+.t2i-main { grid-area: main; }
+.t2i-strip { grid-area: strip; }
+.t2i-foot { grid-area: foot; }
+.t2i-page { grid-area: page; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; animation: t2i-rise 0.4s var(--ease-out-quint) both; }
+.t2i-page > * { flex: 1; min-height: 0; min-width: 0; }
+.t2i-act, .t2i-btabs { display: none; }
+.t2i-main, .t2i-lib, .t2i-side { min-width: 0; min-height: 0; }
+/* 输入坞里的下拉菜单要盖住下面的结果区 */
+.t2i-dock { position: relative; z-index: 3; }
+/* 收起按钮只有暗房宽屏的悬浮坞用得上 */
+.t2i-dock-fold { display: none; }
+
+/* ———————————————— 顶部提示条 ———————————————— */
+.t2i-banners { display: grid; gap: 6px; padding: 0 12px 8px; min-width: 0; }
+.t2i-banner {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 8px 7px 14px; border-radius: var(--r-card); color: var(--text-2);
+  background: var(--surface); border: 1px solid var(--line-strong);
+  /* 滑入：Motion Prompt #055 Banner，0.4 s 五次缓出 */
+  animation: t2i-banner-in 0.4s var(--ease-out-quint) both;
+}
+.t2i-banner p { flex: 1; min-width: 200px; margin: 0; line-height: 1.6; }
+.t2i-banner b { color: var(--text); margin-right: 4px; }
+.t2i-banner code { padding: 1px 6px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--text); background: var(--t2i-press); user-select: text; -webkit-user-select: text; }
+.t2i-banner > .t2i-icon { color: var(--accent); }
+.t2i-banner.is-warn { background: color-mix(in srgb, var(--t2i-hot) 10%, var(--surface)); border-color: color-mix(in srgb, var(--t2i-hot) 45%, transparent); }
+.t2i-banner.is-warn > .t2i-icon { color: var(--t2i-hot); animation: t2i-nudge 2.4s var(--ease-in-out-cubic) infinite; }
+.t2i-banner .btn { height: 28px; }
+@keyframes t2i-banner-in { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes t2i-nudge { 6%, 18% { transform: rotate(-12deg); } 12%, 24% { transform: rotate(12deg); } 30% { transform: none; } }
+
+/* ———————————————— 遮罩与拖入提示 ———————————————— */
+.t2i-scrim { display: none; border-radius: 0; background: var(--t2i-scrim); opacity: 0; pointer-events: none; cursor: default; transition: opacity 0.3s var(--ease); }
+.t2i-drop {
+  position: absolute; inset: 8px; z-index: 50; display: grid; place-items: center; border-radius: calc(var(--t2i-r) + 4px); pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); border: 2px dashed var(--accent); opacity: 0; transform: scale(0.985);
+  transition: opacity var(--t-base) var(--ease), transform 0.3s var(--ease-out-quint);
+}
+.t2i-drop > div { display: grid; justify-items: center; gap: 6px; color: var(--accent); transform: translateY(8px); transition: transform 0.35s var(--ease-out-quint); }
+.t2i-drop strong { font-size: var(--fs-label); color: var(--text); }
+.t2i-drop span { color: var(--text-2); }
+.t2i.is-dragging .t2i-drop { opacity: 1; transform: none; }
+.t2i.is-dragging .t2i-drop > div { transform: none; }
+
+/* ———————————————— 侧栏卡片的标题行（参数） ———————————————— */
+.t2i-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin-bottom: 12px; }
+.t2i-side-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.t2i-results { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.t2i-results > * { flex: 1; min-height: 0; min-width: 0; }
+.t2i-lib { display: flex; flex-direction: column; }
+.t2i-lib > * { flex: 1; min-height: 0; min-width: 0; }
+
+/* ———————————————— 读数（今日、容量） ———————————————— */
+.t2i-read { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-pill); white-space: nowrap; color: var(--text-2); transition: background var(--t-base), color var(--t-base), transform 0.3s var(--ease-out-cubic); }
+.t2i-read:hover { color: var(--text); background: var(--t2i-hover); transform: translateY(-1px); }
+.t2i-read b { color: var(--text); animation: t2i-bump 0.4s var(--ease-back-out); }
+.t2i-read.is-warn, .t2i-read.is-warn b { color: var(--danger); }
+.t2i-meter { position: relative; width: 44px; height: 5px; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.t2i-meter i { position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform-origin: 0 50%; transition: transform 0.6s var(--ease-out-cubic), background var(--t-base); }
+.t2i-read.is-warn .t2i-meter i { background: var(--danger); }
+
+/* ======================================================================
+   宽屏（≥ 761）
+   ====================================================================== */
+@media (min-width: 761px) {
+  /* ———————————————— 暗房：沉浸式看片台 ———————————————— */
+  .t2i[data-layout="darkroom"] {
+    grid-template-columns: 56px minmax(0, 1fr) 44px; grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "ban ban ban" "nav main strip" "foot foot foot";
+  }
+  .t2i[data-layout="darkroom"]:not([data-tab="create"]) { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "ban ban ban" "nav page page"; }
+
+  /* 导轨：图标加两字标签 */
+  .t2i-rail { position: relative; z-index: 14; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 10px; }
+  .t2i-rail-item {
+    position: relative; display: grid; justify-items: center; gap: 2px; width: 46px; padding: 7px 0 5px; border-radius: var(--r-card); font-size: 10px; letter-spacing: 0.06em; color: var(--text-3);
+    transition: color var(--t-base), background var(--t-base), transform 0.3s var(--ease-out-cubic);
+    animation: t2i-rise 0.4s var(--ease-out-quint) both;
+  }
+  .t2i-rail-item:nth-child(2) { animation-delay: 40ms; }
+  .t2i-rail-item:nth-child(3) { animation-delay: 80ms; }
+  .t2i-rail-item:nth-child(4) { animation-delay: 120ms; }
+  .t2i-rail-item .t2i-icon { transition: transform 0.35s var(--ease-back-out); }
+  .t2i-rail-item:hover { color: var(--text); background: var(--t2i-hover); }
+  .t2i-rail-item:hover .t2i-icon { transform: translateY(-2px) scale(1.08); }
+  .t2i-rail-item:active { transform: scale(0.94); transition-duration: 0.08s; }
+  .t2i-rail-item.is-on { color: var(--accent); background: var(--accent-soft); }
+  /* 当前页的竖条：Motion Prompt #060 */
+  .t2i-rail-item::before { content: ""; position: absolute; left: -5px; top: 50%; width: 3px; height: 0; border-radius: 3px; background: var(--accent); transform: translateY(-50%); transition: height 0.3s var(--ease-out-quint); }
+  .t2i-rail-item.is-on::before { height: 18px; }
+  .t2i-rail-gap { flex: 1; }
+
+  /* 画布：占满，背景沿用修图看片台的径向渐变 */
+  .t2i[data-layout="darkroom"] .t2i-main {
+    position: relative; overflow: hidden; border-radius: var(--r-card); border: 1px solid var(--line);
+    background: radial-gradient(90% 70% at 50% 40%, color-mix(in srgb, var(--text) 5%, var(--stage)), var(--stage) 70%);
+  }
+  /* 结果区让出输入坞的实际高度（--t2i-dock-h 由 Workbench 量出来），图只在坞上方的空间里等比摆放，不会被坞压住 */
+  .t2i[data-layout="darkroom"] .t2i-results {
+    position: absolute; inset: 0; padding: 10px 14px 0; padding-bottom: calc(var(--t2i-dock-h, 58px) + 28px);
+    transition: padding 0.32s var(--ease-out-quint);
+  }
+  /* 参数抽屉打开时，结果区和输入坞都让出抽屉的宽度（320 加间距），抽屉不盖图也不盖生成按钮 */
+  .t2i[data-layout="darkroom"][data-params="open"] .t2i-results { padding-right: 348px; }
+  /* 空状态按可用高度精简：矮了先收掉三步说明，再矮收掉标题和底行，「试试这个」两排始终完整 */
+  .t2i[data-layout="darkroom"] .t2i-blank { container: t2i-blank / size; }
+  @container t2i-blank (max-height: 480px) { .t2i-blank-steps { display: none; } }
+  @container t2i-blank (max-height: 300px) { .t2i-blank-title, .t2i-blank-foot { display: none; } }
+
+  /* 输入坞：悬浮在画布下沿，最宽 880。入场：Motion Prompt #052 Sheet
+     平时收成一行（.is-folded）；点进去或聚焦展开（.is-open），展开后最高占画布的 45%，中段在坞里滚动 */
+  .t2i[data-layout="darkroom"] .t2i-dock {
+    position: absolute; left: 50%; bottom: 16px; z-index: 6; width: min(880px, calc(100% - 32px)); max-height: 45%; translate: -50% 0; padding: 12px 14px;
+    display: flex; flex-direction: column;
+    background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--line-strong); border-radius: calc(var(--r-card) + 6px);
+    box-shadow: var(--t2i-shadow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    animation: t2i-dock-in 0.5s 0.1s var(--ease-out-quint) both;
+    transition: box-shadow 0.3s var(--ease), border-color 0.3s var(--ease), padding 0.32s var(--ease-out-quint), left 0.4s var(--ease-out-quint), width 0.4s var(--ease-out-quint);
+  }
+  @keyframes t2i-dock-in { from { opacity: 0; transform: translateY(24px); } }
+  .t2i[data-layout="darkroom"][data-params="open"] .t2i-dock { left: calc((100% - 334px) / 2); width: min(880px, calc(100% - 334px - 32px)); }
+  .t2i[data-layout="darkroom"] .t2i-dock:focus-within { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+  .t2i[data-layout="darkroom"] .t2i-composer { flex: 1 1 auto; min-height: 0; gap: 8px; }
+  .t2i[data-layout="darkroom"] .t2i-composer > * { flex: none; }
+  .t2i[data-layout="darkroom"] .t2i-composer-head h3 { display: none; }
+  .t2i[data-layout="darkroom"] .t2i-composer-head { padding-right: 30px; }
+  .t2i[data-layout="darkroom"] .t2i-editor-input { min-height: 68px; max-height: 134px; }
+  .t2i[data-layout="darkroom"] .t2i-gen-why { max-width: 260px; }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-open .t2i-composer > .t2i-composer-mid {
+    display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain;
+    margin: -3px; padding: 3px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
+  }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-open .t2i-composer-mid > * { flex: none; }
+  /* 收起按钮：展开时在右上角 */
+  .t2i[data-layout="darkroom"] .t2i-dock-fold {
+    position: absolute; top: 12px; right: 12px; z-index: 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--text-3);
+    transition: color var(--t-base), background var(--t-base), transform 0.3s var(--ease-out-cubic), opacity var(--t-base);
+    animation: t2i-fade 0.3s both;
+  }
+  .t2i[data-layout="darkroom"] .t2i-dock-fold:hover { color: var(--accent); background: var(--accent-soft); transform: translateY(2px); }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-dock-fold { display: none; }
+  /* 收成一行：提示词首行、参数摘要、生成按钮 */
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded { padding: 8px 10px; cursor: text; }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-fold { grid-template-rows: 0fr; opacity: 0; }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-fold-in { overflow: hidden; }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 0; }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-fold { grid-column: 1 / -1; }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-fold-head { grid-row: 1; }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-editor { grid-row: 2; grid-column: 1; }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-composer-foot { grid-row: 2; grid-column: 2; }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-fold-body { grid-row: 3; }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-editor-input { min-height: 40px; max-height: 40px; padding-bottom: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-editor-back { white-space: nowrap; padding-bottom: 8px; }
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-counter,
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-clear,
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-menu,
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-gen-why,
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-composer-gap,
+  .t2i[data-layout="darkroom"] .t2i-dock.is-folded .t2i-gen-kbd { display: none; }
+
+  /* 库抽屉：从导轨右侧滑出 360，盖在画布上。Motion Prompt #054 Drawer，0.4 s 五次缓出 */
+  .t2i[data-layout="darkroom"] .t2i-lib, .t2i[data-layout="darkroom"] .t2i-side {
+    grid-area: main; position: relative; z-index: 12; padding: 14px; overflow: hidden;
+    background: var(--t2i-panel); border: 1px solid var(--line-strong); border-radius: var(--r-card); box-shadow: var(--t2i-shadow);
+    visibility: hidden; opacity: 0; transition: transform 0.4s var(--ease-out-quint), opacity 0.25s var(--ease), visibility 0s 0.4s;
+  }
+  /* 收起时只退到导轨、贴边条底下并淡出，不甩到工作台外面（那样会撑出横向滚动区域） */
+  .t2i[data-layout="darkroom"] .t2i-lib { justify-self: start; width: min(360px, 100%); transform: translateX(-56px) scale(0.98); transform-origin: 0 50%; }
+  .t2i[data-layout="darkroom"] .t2i-side { justify-self: end; width: min(320px, 100%); transform: translateX(44px) scale(0.98); transform-origin: 100% 50%; overflow-y: auto; }
+  .t2i[data-layout="darkroom"][data-lib="open"] .t2i-lib, .t2i[data-layout="darkroom"][data-params="open"] .t2i-side { transform: none; opacity: 1; visibility: visible; transition: transform 0.4s var(--ease-out-quint), opacity 0.25s var(--ease), visibility 0s; }
+  .t2i[data-layout="darkroom"] .t2i-scrim-lib { display: block; grid-area: main; z-index: 11; border-radius: var(--r-card); }
+  .t2i[data-layout="darkroom"][data-lib="open"] .t2i-scrim-lib { opacity: 1; pointer-events: auto; }
+
+  /* 参数贴边条：竖排显示当前画幅、档位、张数、参考图 */
+  .t2i-strip { position: relative; z-index: 14; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0 10px; }
+  .t2i-strip-item {
+    display: grid; justify-items: center; align-content: center; gap: 3px; width: 38px; min-height: 44px; padding: 6px 0; border-radius: var(--r-control); font-size: 10px; color: var(--text-2);
+    transition: color var(--t-base), background var(--t-base), transform 0.3s var(--ease-out-cubic);
+    animation: t2i-rise 0.4s var(--ease-out-quint) both;
+  }
+  .t2i-strip-item:nth-child(2) { animation-delay: 40ms; }
+  .t2i-strip-item:nth-child(3) { animation-delay: 80ms; }
+  .t2i-strip-item:nth-child(4) { animation-delay: 120ms; }
+  .t2i-strip-item b { font-size: 12px; font-weight: 600; color: var(--text); animation: t2i-bump 0.35s var(--ease-back-out); }
+  .t2i-strip-item > span.num { animation: t2i-bump 0.35s var(--ease-back-out); }
+  .t2i-strip-item:hover { color: var(--text); background: var(--t2i-hover); transform: translateX(-2px); }
+  .t2i-strip-item:active { transform: scale(0.94); transition-duration: 0.08s; }
+  .t2i-strip-shape { display: grid; place-items: center; width: 20px; height: 20px; }
+  .t2i-strip-item img { width: 26px; height: 26px; border-radius: 5px; object-fit: cover; box-shadow: 0 0 0 1.5px var(--accent); animation: t2i-develop 0.45s var(--ease-out-cubic) both; }
+  .t2i-strip-item.has-ref { color: var(--accent); }
+  .t2i-strip.is-open .t2i-strip-item { color: var(--accent); }
+  .t2i-strip-toggle { display: grid; place-items: center; width: 30px; height: 30px; margin-top: auto; border-radius: 50%; color: var(--text-3); border: 1px solid var(--line); transition: color var(--t-base), background var(--t-base), border-color var(--t-base), transform 0.3s var(--ease-out-cubic); }
+  .t2i-strip-toggle:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); transform: scale(1.08); }
+
+  /* 底片条 */
+  .t2i[data-layout="darkroom"] .t2i-foot { min-width: 0; padding: 8px 12px 6px; animation: t2i-rise 0.5s 0.15s var(--ease-out-quint) both; }
+  .t2i[data-layout="darkroom"] .t2i-page { padding: 0 12px 10px 0; }
+
+  /* ———————————————— 影楼：卡片式三栏 ———————————————— */
+  .t2i[data-layout="studio"] {
+    grid-template-columns: 300px minmax(0, 1fr) 320px; grid-template-rows: auto auto minmax(0, 1fr); column-gap: var(--t2i-gap);
+    grid-template-areas: "ban ban ban" "nav nav nav" "lib main side"; padding: 0 var(--t2i-gap) var(--t2i-gap); background: var(--bg);
+  }
+  .t2i[data-layout="studio"]:not([data-tab="create"]) { grid-template-areas: "ban ban ban" "nav nav nav" "page page page"; }
+  .t2i[data-layout="studio"] .t2i-banners { padding: 0 0 10px; }
+
+  /* 二级页签栏 */
+  .t2i-tabs { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 0 12px; }
+  .t2i-tabs-seg { position: relative; display: grid; grid-template-columns: repeat(var(--n), auto); padding: 3px; border-radius: var(--r-pill); background: var(--surface); border: 1px solid var(--line); }
+  .t2i-tabs-seg button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 16px; border-radius: var(--r-pill); white-space: nowrap; color: var(--text-2); transition: color var(--t-base), background var(--t-base), transform 0.3s var(--ease-out-cubic); }
+  .t2i-tabs-seg button:hover:not(.is-on) { color: var(--text); background: var(--t2i-hover); }
+  .t2i-tabs-seg button:active { transform: scale(0.96); }
+  /* 选中的页签：底色淡入、图标弹一下。Motion Prompt #060 Segmented */
+  .t2i-tabs-seg button.is-on { color: var(--accent-ink); background: var(--accent); font-weight: 600; box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent); animation: t2i-tab-on 0.3s var(--ease-out-cubic); }
+  .t2i-tabs-seg button.is-on .t2i-icon { animation: t2i-twinkle 0.5s var(--ease-out-cubic); }
+  .t2i-tabs-thumb { display: none; }
+  @keyframes t2i-tab-on { from { transform: scale(0.92); } }
+  .t2i-tabs-lib { display: none; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: var(--r-pill); color: var(--text-2); background: var(--surface); border: 1px solid var(--line); transition: color var(--t-base), border-color var(--t-base), transform 0.3s var(--ease-out-cubic); }
+  .t2i-tabs-lib:hover, .t2i-tabs-lib.is-on { color: var(--accent); border-color: var(--accent); transform: translateY(-1px); }
+  .t2i-tabs-gap { flex: 1; }
+  .t2i-tabs-project { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-2); white-space: nowrap; }
+  .t2i-tabs-project .t2i-select { max-width: 180px; }
+  .t2i-tabs-project .t2i-select select { height: 30px; background: var(--surface); }
+
+  /* 三栏里的卡片：白底、16 圆角、细边、轻投影 */
+  .t2i[data-layout="studio"] .t2i-lib, .t2i[data-layout="studio"] .t2i-dock, .t2i[data-layout="studio"] .t2i-results, .t2i[data-layout="studio"] .t2i-side-card {
+    padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--t2i-r);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent), 0 8px 24px color-mix(in srgb, var(--text) 5%, transparent);
+    animation: t2i-rise 0.45s var(--ease-out-quint) both;
+  }
+  .t2i[data-layout="studio"] .t2i-lib { grid-area: lib; overflow: hidden; }
+  .t2i[data-layout="studio"] .t2i-main { display: flex; flex-direction: column; gap: var(--t2i-gap); overflow-y: auto; padding-bottom: 2px; }
+  /* 提示词卡片最高占中栏的 54%，超出的在卡片里滚；结果卡片拿剩下的高度（不少于 300），1440×900 下不用滚中栏就能看全本批结果 */
+  .t2i[data-layout="studio"] .t2i-dock { flex: 0 1 auto; min-height: 0; max-height: max(54%, 300px); display: flex; flex-direction: column; animation-delay: 60ms; }
+  .t2i[data-layout="studio"] .t2i-composer { flex: 1 1 auto; min-height: 0; }
+  .t2i[data-layout="studio"] .t2i-composer > * { flex: none; }
+  .t2i[data-layout="studio"] .t2i-composer > .t2i-composer-mid {
+    display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain;
+    margin: -3px; padding: 3px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
+  }
+  .t2i[data-layout="studio"] .t2i-composer-mid > * { flex: none; }
+  .t2i[data-layout="studio"] .t2i-results { flex: 1 1 300px; min-height: 300px; overflow: hidden; animation-delay: 120ms; }
+  /* 右栏：队列卡片始终完整露出，参数卡片拿剩下的高度、内容多了在卡片里滚 */
+  .t2i[data-layout="studio"] .t2i-side { grid-area: side; display: flex; flex-direction: column; gap: var(--t2i-gap); overflow-y: auto; padding-bottom: 2px; }
+  .t2i[data-layout="studio"] .t2i-side > * { flex: none; }
+  .t2i[data-layout="studio"] .t2i-side > .t2i-side-params { flex: 0 1 auto; min-height: 240px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .t2i[data-layout="studio"] .t2i-side-card { animation-delay: 90ms; }
+  .t2i[data-layout="studio"] .t2i-side-close, .t2i[data-layout="studio"] .t2i-params-project, .t2i[data-layout="studio"] .t2i-summary { display: none; }
+  .t2i[data-layout="studio"] .t2i-page { padding: 0; }
+}
+
+/* 影楼中等宽度：左栏收成抽屉（和暗房版的抽屉同一个开关） */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .t2i[data-layout="studio"] { grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "ban ban" "nav nav" "main side"; }
+  .t2i[data-layout="studio"]:not([data-tab="create"]) { grid-template-areas: "ban ban" "nav nav" "page page"; }
+  .t2i[data-layout="studio"] .t2i-tabs-lib { display: inline-flex; }
+  .t2i[data-layout="studio"] .t2i-tabs-project > span { display: none; }
+  .t2i[data-layout="studio"] .t2i-lib {
+    grid-area: 3 / 1 / 4 / -1; justify-self: start; position: relative; z-index: 12; width: min(340px, 100%); box-shadow: var(--t2i-shadow);
+    visibility: hidden; opacity: 0; transform: translateX(-16px) scale(0.98); transform-origin: 0 50%; animation: none; transition: transform 0.4s var(--ease-out-quint), opacity 0.25s var(--ease), visibility 0s 0.4s;
+  }
+  .t2i[data-layout="studio"][data-lib="open"] .t2i-lib { transform: none; opacity: 1; visibility: visible; transition: transform 0.4s var(--ease-out-quint), opacity 0.25s var(--ease), visibility 0s; }
+  .t2i[data-layout="studio"] .t2i-scrim-lib { display: block; grid-area: 3 / 1 / 4 / -1; z-index: 11; margin: 0 calc(var(--t2i-gap) * -1) calc(var(--t2i-gap) * -1); }
+  .t2i[data-layout="studio"][data-lib="open"] .t2i-scrim-lib { opacity: 1; pointer-events: auto; }
+}
+
+/* ======================================================================
+   窄屏（≤ 760）：单栏，底部三个页签，参数收进底部抽屉，生成按钮吸底
+   ====================================================================== */
+@media (max-width: 760px) {
+  .t2i { grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "ban" "main" "act" "tabs"; background: var(--bg); }
+  .t2i-rail, .t2i-tabs, .t2i-strip, .t2i-foot { display: none; }
+  .t2i-page { grid-area: main; }
+  .t2i-banners { padding: 0 8px 6px; }
+  .t2i-banner { padding: 6px 8px 6px 10px; }
+
+  .t2i-main { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 0 10px 12px; overscroll-behavior: contain; }
+  .t2i-dock { flex: none; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--t2i-r); animation: t2i-rise 0.4s var(--ease-out-quint) both; }
+  .t2i-results { flex: 1 0 auto; min-height: 300px; border-radius: var(--t2i-r); animation: t2i-rise 0.4s 0.08s var(--ease-out-quint) both; }
+  .t2i[data-layout="studio"] .t2i-results { padding: 12px; background: var(--surface); border: 1px solid var(--line); }
+  .t2i[data-layout="darkroom"] .t2i-results { background: radial-gradient(90% 70% at 50% 40%, color-mix(in srgb, var(--text) 5%, var(--stage)), var(--stage) 70%); border: 1px solid var(--line); padding: 10px; }
+  .t2i-summary { display: none; }
+
+  /* 模板页：盖住创作区的整页。Motion Prompt #092 */
+  .t2i-lib { grid-area: main; position: relative; z-index: 12; padding: 4px 10px 10px; background: var(--bg); visibility: hidden; opacity: 0; transform: translateY(16px); transition: opacity 0.25s var(--ease), transform 0.35s var(--ease-out-quint), visibility 0s 0.35s; }
+  .t2i[data-lib="open"] .t2i-lib { visibility: visible; opacity: 1; transform: none; transition: opacity 0.25s var(--ease), transform 0.35s var(--ease-out-quint), visibility 0s; }
+
+  /* 参数：底部抽屉。Motion Prompt #052 Bottom sheet，0.4 s 五次缓出 */
+  .t2i-side {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 32; max-height: 84vh; overflow-y: auto; padding: 14px 14px 22px; display: grid; gap: 14px;
+    background: var(--t2i-panel); border-top: 1px solid var(--line-strong); border-radius: 18px 18px 0 0; box-shadow: var(--t2i-shadow);
+    visibility: hidden; transform: translateY(105%); transition: transform 0.4s var(--ease-out-quint), visibility 0s 0.4s; overscroll-behavior: contain;
+  }
+  .t2i[data-params="open"] .t2i-side { visibility: visible; transform: none; transition: transform 0.4s var(--ease-out-quint), visibility 0s; }
+  .t2i-side::before { content: ""; justify-self: center; width: 36px; height: 4px; margin-top: -6px; border-radius: 4px; background: var(--line-strong); }
+  .t2i-scrim-side { display: block; position: fixed; inset: 0; z-index: 31; }
+  .t2i[data-params="open"] .t2i-scrim-side { opacity: 1; pointer-events: auto; }
+
+  /* 吸底操作条 */
+  .t2i[data-tab="create"] .t2i-act {
+    grid-area: act; position: relative; z-index: 13; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px;
+    background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -8px 20px color-mix(in srgb, var(--bg) 40%, transparent);
+  }
+  .t2i-act-params { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px; border-radius: 12px; color: var(--text-2); background: var(--t2i-hover); border: 1px solid var(--line); transition: background var(--t-base), transform 0.2s var(--ease-out-cubic); }
+  .t2i-act-params:active { transform: scale(0.97); background: var(--t2i-press); }
+  .t2i-act-params span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); }
+  .t2i-act-ref { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .t2i-act .t2i-gen { position: relative; flex: none; }
+  .t2i-act .btn.t2i-gen-btn { padding: 0 14px; }
+  .t2i-act .t2i-gen-ref { display: none; }
+  .t2i-gen-why.is-compact { position: absolute; right: 0; bottom: calc(100% + 12px); width: max-content; max-width: calc(100vw - 24px); padding: 5px 10px; border-radius: var(--r-control); color: var(--text); background: var(--t2i-panel); border: 1px solid var(--line-strong); box-shadow: var(--t2i-shadow-s); }
+
+  /* 底部页签 */
+  .t2i-btabs { grid-area: tabs; position: relative; z-index: 13; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); }
+  .t2i-btabs > button, .t2i-btabs-more { display: grid; justify-items: center; gap: 1px; padding: 5px 0 3px; border-radius: var(--r-card); font-size: 10px; letter-spacing: 0.06em; color: var(--text-3); transition: color var(--t-base), background var(--t-base), transform 0.2s var(--ease-out-cubic); }
+  .t2i-btabs > button:active { transform: scale(0.94); }
+  .t2i-btabs .is-on { color: var(--accent); }
+  .t2i-btabs .is-on .t2i-icon { animation: t2i-twinkle 0.5s var(--ease-out-cubic); }
+  .t2i-btabs .t2i-menu { display: grid; }
+  .t2i-btabs .t2i-menu-trigger { display: grid; width: 100%; min-height: 0; padding: 0; }
+  .t2i-btabs .t2i-menu-list { top: auto; bottom: calc(100% + 6px); left: auto; right: 0; transform-origin: calc(100% - 20px) 100%; }
+}

@@ -1,0 +1,63 @@
+/* 外壳：顶栏上的工作台切换、图标按钮，以及文生图工作台占的那块区域。
+   颜色一律引用 tokens.css 的变量，两套外观共用。 */
+
+/* 工作台切换：Motion Prompt #060 Segmented，0.25 s 三次缓入缓出 */
+.views {
+  position: relative; flex: none; display: grid; grid-template-columns: repeat(2, 1fr); margin-left: 6px; padding: 3px;
+  border-radius: var(--r-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
+}
+.views-thumb {
+  position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 2); border-radius: var(--r-pill);
+  background: var(--raised); box-shadow: var(--shadow-card), inset 0 0 0 1px var(--line-strong);
+  transform: translateX(calc(var(--i) * 100%)); transition: transform 0.25s var(--ease-in-out-cubic);
+}
+.views button {
+  position: relative; height: 26px; padding: 0 16px; border-radius: var(--r-pill); color: var(--text-3);
+  letter-spacing: 0.1em; white-space: nowrap; transition: color var(--t-base);
+}
+.views button:hover { color: var(--text-2); }
+.views button.is-on { color: var(--text); font-weight: 600; }
+
+.top-icon {
+  flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--r-control); color: var(--text-2);
+  transition: background var(--t-base), color var(--t-base), transform 0.3s var(--ease-out-cubic);
+}
+.top-icon:hover { background: var(--surface); color: var(--text); transform: translateY(-1px); }
+.top-icon:active { transform: scale(0.94); }
+
+/* 文生图工作台：顶栏以下整块 */
+.create {
+  grid-column: 1 / -1; grid-row: 2 / -1; min-width: 0; min-height: 0; position: relative;
+  animation: view-in 0.4s var(--ease-out-quint) both;
+}
+/* 切换工作台：Motion Prompt #092 Page transition，0.4 s */
+@keyframes view-in { from { opacity: 0; transform: translateY(10px); } }
+.app.view-retouch .stage { animation: view-in 0.4s var(--ease-out-quint) both; }
+.t2i-placeholder { height: 100%; display: grid; place-items: center; color: var(--text-3); letter-spacing: 0.2em; }
+
+/* 没有显卡加速（浏览器用 CPU 画图）的电脑：全站关掉毛玻璃模糊。
+   模糊层下面只要有东西在动（标志动画、进度条），每一帧都要重算整屏模糊，CPU 画不过来，页面会越用越卡、开久了会崩。
+   遮罩改成更不透明的纯色，动效照常保留。<html data-gpu="soft"> 由 mretouch/capability.ts 判定后设置。 */
+:root[data-gpu="soft"] *, :root[data-gpu="soft"] *::before, :root[data-gpu="soft"] *::after {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+:root[data-gpu="soft"] { --scrim: rgba(8, 8, 8, 0.78); --panel: rgb(30, 30, 30); }
+:root[data-gpu="soft"][data-theme="studio"] { --scrim: rgba(28, 35, 51, 0.5); --panel: rgb(255, 255, 255); }
+:root[data-gpu="soft"] .scrim { background: var(--scrim); }
+
+/* 文字可选可输入的地方恢复选择（全站默认 user-select: none） */
+textarea, input[type="text"], input[type="search"], input[type="password"], input[type="url"], input[type="number"] { user-select: text; }
+
+@media (max-width: 760px) {
+  .views { margin-left: 0; }
+  .views button { padding: 0 11px; letter-spacing: 0.04em; }
+  .top { gap: 6px; padding: 0 8px 0 10px; }
+  .top .xl-word, .top-file { display: none; }
+  .top::after { content: ""; flex: 1; order: 1; }
+  .top .views { order: 0; }
+  .top .top-icon, .top .btn { order: 2; }
+}
+
+/* 导出面板：「原尺寸（W × H）」这一项字多，面板放宽、分段里的字收一号，免得溢出滑块 */
+.export { width: min(460px, 100%); }
+.export .seg button { font-size: 12px; padding: 0 2px; letter-spacing: -0.01em; }

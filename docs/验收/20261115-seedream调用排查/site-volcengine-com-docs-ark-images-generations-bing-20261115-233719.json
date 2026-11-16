@@ -1,0 +1,92 @@
+{
+  "query": "site:volcengine.com/docs/ark \"images/generations\" seedream",
+  "topic": "seedream-image-api",
+  "engine_used": "bing",
+  "route": "direct",
+  "search_page_url": "https://www.bing.com/search?q=site%3Avolcengine.com%2Fdocs%2Fark+%22images%2Fgenerations%22+seedream&count=10",
+  "fetched_at": "2026-11-15 23:37:19 +0800",
+  "elapsed_ms": 327,
+  "result_count": 6,
+  "results": [
+    {
+      "title": "Bing Images",
+      "url": "https://www.bing.com/images/",
+      "raw_url": "https://www.bing.com/images/",
+      "snippet": "Search and explore high-quality, free photos and wallpapers on Bing Images. Inspire and elevate your visuals!"
+    },
+    {
+      "title": "6.4 million+ Stunning Free Images to Use Anywhere - Pixabay",
+      "url": "https://pixabay.com/",
+      "raw_url": "https://pixabay.com/",
+      "snippet": "1 天前 · Over 6.4 million+ high quality stock images, videos and music shared by our talented community."
+    },
+    {
+      "title": "4.5 million+ Free Stock Photos for Download - Pixabay",
+      "url": "https://pixabay.com/photos/",
+      "raw_url": "https://pixabay.com/photos/",
+      "snippet": "4 天之前 · Find high quality royalty-free photos for your next project. Royalty-free No attribution required Photos handpicked by staff."
+    },
+    {
+      "title": "百度图片-发现多彩世界",
+      "url": "https://imgdata.baidu.com/",
+      "raw_url": "https://imgdata.baidu.com/",
+      "snippet": "百度图片使用世界前沿的人工智能技术，为用户甄选海量的高清美图，用更流畅、更快捷、更精准的搜索体验，带你去发现 ..."
+    },
+    {
+      "title": "Royalty-Free Stock Photos, Creative Images & Vectors | News, …",
+      "url": "https://www.gettyimages.com/",
+      "raw_url": "https://www.gettyimages.com/",
+      "snippet": "Discover Getty Images' unrivaled collection of royalty-free images to find the perfect stock photo, vector, or illustration that resonates …"
+    },
+    {
+      "title": "新聞、體育、娛樂照片、名人照片 - Getty Images",
+      "url": "https://www.gettyimages.hk/editorial-images",
+      "raw_url": "https://www.gettyimages.hk/editorial-images",
+      "snippet": "1 天前 · 探索全球新聞、運動和娛樂活動的最新照片和圖片。Getty Images 編輯照片有 4K 和 HD 格式，多種尺寸可供選擇。"
+    }
+  ],
+  "engine_attempts": [
+    {
+      "engine": "brave",
+      "route": "-",
+      "status": "skipped",
+      "elapsed_ms": 0,
+      "result_count": null,
+      "reason": "brave_api_key 未配置"
+    },
+    {
+      "engine": "searxng",
+      "route": "-",
+      "status": "skipped",
+      "elapsed_ms": 0,
+      "result_count": null,
+      "reason": "searxng_base_url 未配置"
+    },
+    {
+      "engine": "duckduckgo",
+      "route": "direct",
+      "status": "unreachable",
+      "elapsed_ms": 6042,
+      "result_count": null,
+      "reason": "TCP 预检：html.duckduckgo.com:443 3 秒内未连通，跳过直连"
+    },
+    {
+      "engine": "duckduckgo",
+      "route": "proxy:http://127.0.0.1:7897",
+      "status": "ok",
+      "elapsed_ms": 747,
+      "result_count": 0,
+      "reason": ""
+    },
+    {
+      "engine": "bing",
+      "route": "direct",
+      "status": "ok",
+      "elapsed_ms": 327,
+      "result_count": 6,
+      "reason": ""
+    }
+  ],
+  "json_path": "D:\\龙虾工作文档\\agents\\coder\\星绘美学版\\docs\\验收\\20261115-seedream调用排查\\site-volcengine-com-docs-ark-images-generations-bing-20261115-233719.json",
+  "md_path": "D:\\龙虾工作文档\\agents\\coder\\星绘美学版\\docs\\验收\\20261115-seedream调用排查\\site-volcengine-com-docs-ark-images-generations-bing-20261115-233719.md"
+}

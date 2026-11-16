@@ -440,3 +440,29 @@
   .empty-title { font-size: 26px; }
   .hint-kbd { display: none; }
 }
+
+/* ———————————————— 模型修图的布局钩子（组件样式在 mretouch/stage.css、rail.css） ———————————————— */
+/* 顶栏「模型精修」（原「AI 生图」的位置） */
+.top-refine { color: var(--accent); border-color: var(--accent-soft); }
+.top-refine:hover:not(:disabled) { color: var(--accent-strong); }
+.top-refine.is-on { background: var(--accent-soft); }
+/* 风格栏顶部的修图方式开关：暗房的栏很窄，只留分段按钮，一句话说明收进悬停提示 */
+.rail { display: flex; flex-direction: column; }
+.rail-mode { flex: none; width: var(--rail-w); }
+.rail-mode .mr-mode { padding: 0 8px 8px; }
+.rail-mode .mr-mode-line { display: none; }
+.rail-mode .seg button { font-size: 11px; letter-spacing: 0; padding: 0 2px; white-space: nowrap; }
+/* 空状态：引擎不可用时提前说一句 */
+.empty-gpu {
+  margin: -8px 0 16px; padding: 6px 14px; border-radius: var(--r-pill); font-size: 12px; color: var(--text-2);
+  background: var(--surface); border: 1px solid var(--line); animation: rise 0.6s 0.6s var(--ease-out-quint) both;
+}
+/* 模型修图模式：看片台照常在第一列，栏换成 mretouch 的栏（宽度由 --mr-rail-w 定） */
+.app.mode-model .stage { margin-right: 0; }
+
+@media (max-width: 760px) {
+  .top-refine { padding: 0 9px; }
+  .rail-mode { width: auto; }
+  .rail-mode .mr-mode { padding: 0 8px 4px; max-width: 260px; margin: 0 auto; }
+  .app.mode-local:not(.is-empty) .rail { height: 136px; }
+}

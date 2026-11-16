@@ -1,0 +1,158 @@
+/* 用量页与存储管理。颜色只引用 tokens.css / ui.css 的变量，半透明用 color-mix；动效始终开启。
+   动效参数取自 Motion Prompt（MIT © 2026 Shohei Ohtaki），编号写在各处注释里。 */
+
+/* ———————————————— 用量页骨架 ———————————————— */
+.t2i-usage { display: grid; align-content: start; grid-auto-rows: max-content; grid-template-columns: minmax(0, 1fr); gap: var(--t2i-gap); width: 100%; height: 100%; max-width: 1120px; margin: 0 auto; padding: 20px 24px 40px; min-height: 0; overflow: hidden auto; color: var(--text); }
+.t2i-usage.is-empty { align-content: center; height: 100%; }
+.t2i-usage-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.t2i-usage-head h2 { margin: 0 0 4px; font-size: var(--fs-title); font-weight: 600; }
+.t2i-usage-head p { margin: 0; max-width: 46em; line-height: 1.7; color: var(--text-3); }
+.t2i-usage-export { display: flex; align-items: center; gap: 8px; }
+.t2i-usage-export .btn { gap: 6px; }
+.t2i-usage-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--t2i-gap); align-items: start; }
+.t2i-usage-none { margin: 0; padding: 22px 0; text-align: center; color: var(--text-3); }
+.t2i-usage-note { display: flex; gap: 6px; margin: 12px 0 0; font-size: var(--fs-caption); line-height: 1.7; color: var(--text-3); }
+.t2i-usage-note .t2i-icon { margin-top: 3px; }
+.t2i-usage-note b { color: var(--text); }
+.t2i-usage-ledger-note { font-size: var(--fs-caption); color: var(--text-3); }
+/* 暗房版的卡片没有边框：这一页给它们一层底，读数才成块 */
+.t2i[data-layout="darkroom"] .t2i-usage .t2i-card { padding: 16px; border-radius: var(--t2i-r); background: var(--surface); border: 1px solid var(--line); animation: t2i-rise 0.45s var(--ease-out-quint) both; }
+
+/* ———————————————— 读数 ———————————————— */
+.t2i-stats { display: grid; grid-template-columns: 1.4fr repeat(5, minmax(0, 1fr)); gap: var(--t2i-gap); }
+.t2i-stat {
+  display: grid; align-content: start; gap: 4px; min-width: 0; padding: 14px 16px; border-radius: var(--t2i-r); background: var(--surface); border: 1px solid var(--line);
+  transition: transform 0.3s var(--ease-out-cubic), border-color var(--t-base) var(--ease), box-shadow 0.3s var(--ease-out-cubic);
+  /* 入场：Motion Prompt #041 Stagger */
+  animation: t2i-rise 0.45s var(--ease-out-quint) both;
+}
+.t2i-stat:nth-child(2) { animation-delay: 40ms; }
+.t2i-stat:nth-child(3) { animation-delay: 80ms; }
+.t2i-stat:nth-child(4) { animation-delay: 120ms; }
+.t2i-stat:nth-child(5) { animation-delay: 160ms; }
+.t2i-stat:nth-child(6) { animation-delay: 200ms; }
+.t2i-stat:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--t2i-shadow-s); }
+.t2i-stat-label { font-size: var(--fs-caption); letter-spacing: 0.08em; color: var(--text-3); }
+.t2i-stat-value { font-size: 24px; font-weight: 600; line-height: 1.25; color: var(--text); white-space: nowrap; }
+.t2i-stat-value small { margin-left: 4px; font-size: var(--fs-body); font-weight: 400; color: var(--text-3); }
+.t2i-stat-note { font-size: var(--fs-caption); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t2i-stat.is-hero { background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--surface); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.t2i-stat.is-hero .t2i-stat-value { font-size: 40px; line-height: 1.1; }
+.t2i-stat.is-hero .t2i-stat-note { color: var(--text-2); }
+
+/* ———————————————— 30 天柱状图（纯 CSS） ———————————————— */
+.t2i-bars { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 18px 0 22px; }
+.t2i-bars-scale { display: flex; flex-direction: column; justify-content: space-between; height: 160px; font-size: 10px; line-height: 1; text-align: right; color: var(--text-3); }
+.t2i-bars-plot {
+  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 2px; height: 160px;
+  border-bottom: 1px solid var(--line-strong);
+  background: linear-gradient(to bottom, var(--line) 1px, transparent 1px) 0 0 / 100% 50% repeat-y;
+}
+.t2i-bar { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 100%; min-width: 0; outline: none; }
+.t2i-bar > i {
+  display: block; width: min(100%, 18px); height: max(2px, calc(var(--h) * 100%)); border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--accent) 62%, transparent);
+  transform-origin: 50% 100%; transition: background var(--t-base) var(--ease);
+  /* 柱子从基线长出来，逐根错开：Motion Prompt #041 Stagger */
+  animation: t2i-bar-grow 0.6s calc(var(--i) * 14ms) var(--ease-out-quint) both;
+}
+.t2i-bar > i.is-zero { height: 2px; border-radius: 0; background: var(--line-strong); }
+.t2i-bar.is-today > i { background: var(--accent); }
+.t2i-bar:hover, .t2i-bar:focus-visible { background: var(--t2i-hover); border-radius: 4px 4px 0 0; }
+.t2i-bar:hover > i:not(.is-zero), .t2i-bar:focus-visible > i:not(.is-zero) { background: var(--accent); }
+@keyframes t2i-bar-grow { from { transform: scaleY(0); } }
+.t2i-bar > b { position: absolute; left: 50%; bottom: calc(var(--h) * 100% + 4px); transform: translateX(-50%); font-size: 10px; font-weight: 600; line-height: 1; color: var(--text-2); pointer-events: none; animation: t2i-fade 0.4s 0.5s var(--ease-out-cubic) both; }
+.t2i-bar > em { position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); font-style: normal; font-size: 10px; line-height: 1; color: var(--text-3); white-space: nowrap; pointer-events: none; }
+.t2i-bar.is-today > em { color: var(--text); }
+.t2i-bar-tip {
+  position: absolute; z-index: 3; left: 50%; bottom: calc(max(var(--h) * 100%, 2px) + 10px); display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; white-space: nowrap; text-align: left;
+  font-size: var(--fs-caption); line-height: 1.5; color: var(--text-2); background: var(--t2i-panel); border: 1px solid var(--line-strong); box-shadow: var(--t2i-shadow-s);
+  opacity: 0; visibility: hidden; transform: translate(-50%, 4px); pointer-events: none;
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-base) var(--ease-out-cubic), visibility 0s linear var(--t-fast);
+}
+.t2i-bar-tip strong { color: var(--text); font-weight: 600; }
+.t2i-bar.is-right .t2i-bar-tip { left: auto; right: 0; transform: translate(0, 4px); }
+.t2i-bar:nth-child(-n+5) .t2i-bar-tip { left: 0; transform: translate(0, 4px); }
+.t2i-bar:hover .t2i-bar-tip, .t2i-bar:focus-visible .t2i-bar-tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+.t2i-bar.is-right:hover .t2i-bar-tip, .t2i-bar.is-right:focus-visible .t2i-bar-tip, .t2i-bar:nth-child(-n+5):hover .t2i-bar-tip, .t2i-bar:nth-child(-n+5):focus-visible .t2i-bar-tip { transform: translate(0, 0); }
+
+/* ———————————————— 表格 ———————————————— */
+.t2i-table-wrap { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.t2i-table-wrap.is-tall { max-height: 360px; }
+.t2i-table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); user-select: text; -webkit-user-select: text; }
+.t2i-table th { position: sticky; top: 0; z-index: 1; padding: 6px 10px; text-align: left; font-size: var(--fs-caption); font-weight: 400; letter-spacing: 0.06em; color: var(--text-3); white-space: nowrap; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line-strong); }
+.t2i-table td { padding: 8px 10px; color: var(--text-2); white-space: nowrap; border-bottom: 1px solid var(--line); transition: background var(--t-base) var(--ease); }
+.t2i-table td:first-child { color: var(--text); }
+.t2i-table tbody tr:hover td { background: var(--t2i-hover); }
+.t2i-table tfoot td { font-weight: 600; color: var(--text); border-bottom: 0; border-top: 1px solid var(--line-strong); }
+.t2i-table th.r, .t2i-table td.r { text-align: right; }
+.t2i-table-none { text-align: center; color: var(--text-3); }
+.t2i-td-bar { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.t2i-td-bar .num { flex: none; width: 3em; text-align: right; font-size: var(--fs-caption); color: var(--text-3); }
+.t2i-share { flex: 1; height: 6px; border-radius: 0 4px 4px 0; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
+.t2i-share i { display: block; height: 100%; width: 100%; border-radius: 0 4px 4px 0; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--w)); transition: transform 0.6s var(--ease-out-quint); animation: t2i-share-grow 0.7s var(--ease-out-quint) both; }
+@keyframes t2i-share-grow { from { transform: scaleX(0); } }
+.t2i-ledger-code { margin-left: 6px; font-size: var(--fs-caption); color: var(--text-3); }
+/* 模型名太长时只截模型名，后面的「模型修图」「备用」标签照常露出，两段之间留空 */
+.t2i-ledger-model { max-width: 300px; white-space: nowrap; }
+.t2i-ledger-mname { display: inline-block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.t2i-ledger-model .t2i-badge { margin-left: 4px; }
+
+/* ———————————————— 容量条 ———————————————— */
+.t2i-cap { display: grid; gap: 8px; }
+.t2i-cap-track { position: relative; display: block; height: 8px; border-radius: var(--r-pill); overflow: hidden; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.t2i-cap-track i { position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--accent) 40%, transparent); transform-origin: 0 50%; transition: transform 0.7s var(--ease-out-quint), background var(--t-slow) var(--ease); animation: t2i-share-grow 0.8s var(--ease-out-quint) backwards; }
+.t2i-cap-track i.is-mine { background: var(--accent); }
+.t2i-usage-storage .t2i-cap-track i { background: var(--accent); }
+.t2i-cap.is-big .t2i-cap-track { height: 12px; }
+.t2i-cap.is-warn .t2i-cap-track i { background: color-mix(in srgb, var(--danger) 45%, transparent); }
+.t2i-cap.is-warn .t2i-cap-track i.is-mine, .t2i-usage-storage .t2i-cap.is-warn .t2i-cap-track i { background: var(--danger); }
+.t2i-cap-text { margin: 0; font-size: var(--fs-caption); line-height: 1.7; color: var(--text-2); }
+.t2i-cap-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-caption); color: var(--text-2); }
+.t2i-cap-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.t2i-cap-legend i { width: 8px; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.t2i-cap-legend i.is-mine { background: var(--accent); }
+.t2i-cap.is-warn .t2i-cap-legend i { background: color-mix(in srgb, var(--danger) 45%, transparent); }
+.t2i-cap.is-warn .t2i-cap-legend i.is-mine { background: var(--danger); }
+.t2i-cap-warn, .t2i-storage-alert {
+  display: flex; gap: 6px; margin: 0; padding: 8px 10px; border-radius: 8px; font-size: var(--fs-caption); line-height: 1.7; color: var(--text);
+  background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  animation: t2i-rise 0.35s var(--ease-out-quint) both;
+}
+.t2i-cap-warn .t2i-icon, .t2i-storage-alert .t2i-icon { flex: none; margin-top: 3px; color: var(--danger); animation: t2i-nudge 2.4s var(--ease-in-out-cubic) infinite; }
+@keyframes t2i-nudge { 0%, 80%, 100% { transform: none; } 86% { transform: rotate(-10deg); } 93% { transform: rotate(8deg); } }
+
+/* ———————————————— 存储管理浮层 ———————————————— */
+.t2i-storage-body { display: grid; gap: 22px; }
+.t2i-storage-sec { display: grid; gap: 12px; animation: t2i-rise 0.4s var(--ease-out-quint) both; }
+.t2i-storage-sec:nth-of-type(2) { animation-delay: 60ms; }
+.t2i-storage-sec:nth-of-type(3) { animation-delay: 120ms; }
+.t2i-storage-sec > h3 { margin: 0; padding-bottom: 6px; font-size: var(--fs-caption); font-weight: 400; letter-spacing: 0.08em; color: var(--text-3); border-bottom: 1px solid var(--line); }
+.t2i-storage-facts { margin: 0; font-size: var(--fs-caption); color: var(--text-3); }
+.t2i-storage-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.t2i-storage-row > div:first-child { min-width: 0; display: grid; gap: 3px; }
+.t2i-storage-row strong { font-weight: 600; color: var(--text); }
+.t2i-storage-row p { margin: 0; font-size: var(--fs-caption); line-height: 1.7; color: var(--text-3); }
+.t2i-storage-row .btn { flex: none; gap: 6px; }
+.t2i-storage-pick { max-width: 280px; margin-top: 6px; }
+.t2i-storage-progress { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; font-size: var(--fs-caption); color: var(--text-2); background: var(--t2i-hover); animation: t2i-rise 0.3s var(--ease-out-quint) both; }
+.t2i-storage-result { display: flex; gap: 6px; margin: 0; padding: 10px 12px; border-radius: 8px; font-size: var(--fs-caption); line-height: 1.7; color: var(--text); background: var(--accent-soft); animation: t2i-rise 0.35s var(--ease-out-quint) both; user-select: text; -webkit-user-select: text; }
+.t2i-storage-result .t2i-icon { flex: none; margin-top: 3px; color: var(--accent); }
+
+/* ———————————————— 中等宽度与窄屏 ———————————————— */
+@media (max-width: 1180px) {
+  .t2i-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .t2i-stat.is-hero .t2i-stat-value { font-size: 32px; }
+}
+@media (max-width: 760px) {
+  .t2i-usage { padding: 14px 12px 28px; }
+  .t2i-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .t2i-stat.is-hero { grid-column: 1 / -1; }
+  .t2i-usage-cols { grid-template-columns: minmax(0, 1fr); }
+  .t2i-usage-export { width: 100%; }
+  .t2i-usage-export .btn { flex: 1; justify-content: center; }
+  .t2i-bars-plot { gap: 1px; }
+  .t2i-bar > i { border-radius: 2px 2px 0 0; }
+  .t2i-storage-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .t2i-storage-progress { grid-template-columns: 1fr auto; }
+  .t2i-storage-progress .t2i-progress { grid-column: 1 / -1; }
+}

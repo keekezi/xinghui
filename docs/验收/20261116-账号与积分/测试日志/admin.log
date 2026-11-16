@@ -1,0 +1,234 @@
+# A 包（管理后台）测试日志 2026-11-17 00:38
+
+$ npx tsc -p apps/web --noEmit
+exit=0
+
+$ npm run build
+[2mdist/[22m[35massets/index-D0tdzKSk.css          [39m[1m[2m  325.21 kB[22m[1m[22m[2m │ gzip:  55.46 kB[22m
+[2mdist/[22m[36massets/index-CRjYVRRJ.js           [39m[1m[33m1,401.53 kB[39m[22m[2m │ gzip: 474.67 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 1.66s[39m
+exit=0
+
+$ npm run test:settings
+
+> xinghui-aesthetic@0.6.0 test:settings
+> node tests/e2e/run-settings.cjs
+
+构建前端（vite build → tmp/settings-e2e/dist）
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+设置窗口
+  ✓ window.__xhShell 上有 openSettings / openAiGen（模型精修的别名）
+  ✓ 看到两张生图卡（主用、备用）
+  ✓ 备用卡默认名是「Seedream（备用）」
+  ✓ 打开后焦点在窗口里
+  ✓ 已存的密钥只显示末四位：已保存，末四位 ••••abcd
+  ✓ 密钥输入框是空的（浏览器拿不到密钥）
+  ✓ 没有改动时「保存」是灰的
+  ✓ 页脚只显示配置文件名，不显示服务器上的完整路径：配置文件：config.json，保存在服务器上。
+  ✓ 完整路径在悬停提示（title）里
+  ✓ 备用没配好时「自动换备用」置灰并说明原因：备用还没有填密钥，配好并启用后才能打开。
+  ✓ 改了以后底栏提示有未保存的改动
+  ✓ 保存的补丁只含改动的字段、不带密钥：{"image":{"providers":[{"id":"primary","model":"gpt-image-2"}]}}
+  ✓ 保存后表单回到「没有改动」
+  ✓ 保存后底栏写「已保存，立即生效」
+  ✓ 同时弹出提示条 toast
+  ✓ 测试连接显示连通、耗时、模型在列表里：连通，用时 137 毫秒。上游的模型列表里有「gpt-image-2」。
+  ✓ 测试后模型名有候选列表
+  ✓ 测试请求带对了 target / providerId
+  ✓ 有未保存改动时按钮变成「保存并测试」
+  ✓ 先保存了改动，再发的测试
+  ✓ 模型不在上游列表里时如实说明
+  ✓ 接口地址不是 http(s) 开头时报错
+  ✓ 生图超时小于 10 秒时报错
+  ✓ 有校验错误时不提交
+  ✓ 「放弃改动」恢复成服务器上的值
+  ✓ 备用卡的补丁带新密钥和改动字段：{"image":{"providers":[{"id":"backup","key":"sk-seedream-9z8y","base":"https://ark.example/api/v3","model":"doubao-seedream-4-0","enabled":true}]}}
+  ✓ 保存后密钥框清空，只显示末四位
+  ✓ 备用配好后「自动换备用」可以打开
+  ✓ 主用模型、自动切换的补丁：{"image":{"active":"backup","fallback":true}}
+  ✓ bad_config 的中文说明显示在备用卡上
+  ✓ 清除密钥先问一次，还没有变成改动
+  ✓ 清除密钥的补丁是 key: null：{"image":{"providers":[{"id":"backup","key":null}]}}
+  ✓ 视觉模型的测试连接
+  ✓ 有未保存改动时按 Esc 先确认
+  ✓ 再按 Esc 收起确认，窗口还在
+  ✓ 点遮罩同样先确认
+  ✓ 按 45 次 Tab，焦点一直在窗口里
+  ✓ 选「影楼」后 documentElement.dataset.theme = studio
+  ✓ 切到外观再回来，没保存的改动还在
+  ✓ 选「暗房」后切回 darkroom
+  ✓ 关于：版本、在线、生图已配置：版本 9.9.9-e2e 状态 在线 生图 已配置 当前主用模型 Seedream（备用） doubao-seedream-4-0 备用模型 主用模型 gpt-image-2.6-sunburst 已就绪，主用失败时自动顶上 AI 微调 没
+  ✓ 关于：隐私说明
+  ✓ 没有改动时 Esc 直接关闭
+  ✓ 服务端要令牌时出现「管理令牌」输入框
+  ✓ 焦点直接落在令牌输入框
+  ✓ 令牌是密码框
+  ✓ 点眼睛可以显示
+  ✓ 令牌错了：留在输入框并说明不对
+  ✓ 令牌对了以后进到表单
+  ✓ 没开放网页配置时说明怎么开（XH_ADMIN_TOKEN）
+  ✓ 「重试」能重新读到配置
+
+模型精修入口（原「AI 生图」）
+  ✓ 顶栏没有「AI 生图」字样
+  ✓ 顶栏「模型精修」按钮在原来的位置、可以点
+  ✓ 命令面板里找不到「AI 生图」
+  ✓ 命令面板里有「模型精修」：切到模型修图、模型精修
+  ✓ 「模型精修」切到模型修图、档次精修：{"mode":"model","tier":"refined","base":"local","engine":true}
+  ✓ 原来的一键方案在「一键改造」里
+  ✓ 一键改造里能找到原来的方案（影楼精修、证件照、换纯色背景…）
+  ✓ window.__xhShell.openAiGen() 等同于「模型精修」
+  ✓ 生图没配置时不能提交，并提示去配置
+  ✓ 「去配置生图模型」打开设置窗口的「模型与密钥」
+  ✓ 从设置回来后重新检查，提示消失
+  ✓ 全程没有页面报错
+
+全部通过
+exit=0
+
+$ node tests/e2e/run-admin.cjs   # 假服务端
+
+非管理员
+  ✓ 没登录打开 ?view=admin：显示「需要管理员账号」
+  ✓ 点「登录」弹出登录窗口
+  ✓ 普通用户进 ?view=admin：说明这个账号不是管理员，进不去
+  ✓ 普通用户看不到后台任何页签
+  ✓ 普通用户没有发出任何 /api/admin 请求
+  ✓ 普通用户的头像菜单里没有「管理后台」
+  ✓ 普通用户的设置窗口没有「模型与密钥」页签
+  ✓ 要打开「模型与密钥」时落到「外观」
+
+管理员：概览
+  ✓ 管理员的头像菜单里有「管理后台」
+  ✓ 点「管理后台」进入 ?view=admin
+  ✓ 今日注册数对：0
+  ✓ 今日出图数对：0
+  ✓ 今日消耗积分对：0
+  ✓ 本月注册数对：32
+  ✓ 本月出图数对
+  ✓ 本月消耗积分对
+  ✓ 待处理订单 2 张
+  ✓ 今日出图按操作分开写：还没有出图
+  ✓ 三张 30 天折线（注册、出图、消耗积分）
+  ✓ 折线有 30 个点：30
+  ✓ 鼠标移到最右边，提示今天的出图数：11/17 0 张
+  ✓ 各档位人数对（影楼）
+  ✓ 点「待处理订单」卡片跳到订单页
+
+管理员：用户
+  ✓ 第一页 30 个
+  ✓ 「加载更多」按 cursor 翻到全部：45 / 45
+  ✓ 翻到底后不再有「加载更多」
+  ✓ 按「已禁用」筛出 carol
+  ✓ 按档位「专业」筛出 bob
+  ✓ 按邮箱搜到 alice
+  ✓ 按昵称搜到 alice
+  ✓ 抽屉显示余额 100
+  ✓ 最近流水 3 条
+  ✓ 订单列表里有 alice 的待支付订单
+  ✓ 什么都不填点「下一步」：数量和原因都标错
+  ✓ 确认框写明总余额 100 → 600
+  ✓ 服务端：alice 赠送钱包 600
+  ✓ 提示「已给 alice 加 500 积分」
+  ✓ 流水第一条是「管理员调整」
+  ✓ 从加油包（0）扣 50：被拦下，说明超过余额：扣减不能超过这个钱包的余额（加油包钱包现有 0）
+  ✓ 超额时到不了确认那一步
+  ✓ 从赠送扣 20 成功，余额 580
+  ✓ 确认框写明「免费 → 专业」
+  ✓ 服务端：alice 开通专业 30 天
+  ✓ 抽屉标题档位变成「专业」
+  ✓ 生成 16 位含大小写和数字的密码：vF-tkmmzwFs5B6rs
+  ✓ 服务端收到的就是显示的这串，并要求对方改密码
+  ✓ 关掉后页面里再也找不到这串密码
+  ✓ 抽屉里标出「待改密码」
+  ✓ 禁用前说明对方立即被登出
+  ✓ 服务端：alice 已禁用
+  ✓ 关掉抽屉后，列表里那一行变成已禁用（不用整页刷新）
+  ✓ 服务端：bob 成了管理员
+  ✓ 再取消，bob 回到普通用户
+  ✓ 自己的账号：禁用和取消管理员都是灰的
+
+管理员：订单
+  ✓ 默认只看待支付：2 张
+  ✓ 确认框写明金额（日元 1,800）
+  ✓ 收款备注没填：拦下
+  ✓ 服务端：订单已收款、备注记下
+  ✓ 服务端：中加油包 1000 积分到账
+  ✓ 取消另一张：服务端状态「已取消」
+  ✓ 按用户名搜订单，状态显示已收款
+
+管理员：积分单价
+  ✓ 16 个单价格子（局部重做只有一档）
+  ✓ 改过的格子高亮
+  ✓ 底栏写「改了 1 个单价」
+  ✓ 填 0：保存按钮灰掉
+  ✓ 并提示单价要 1–1000
+  ✓ 保存前列出对比：文生图 · 1K 10 → 12 局部重做 · — 6 → 8
+  ✓ 服务端单价已改
+  ✓ 只提交改动的两个：{"pricing":[{"op":"txt2img","tier":"1k","credits":12},{"op":"region","tier":"-","credits":8}]}
+  ✓ 提示「之后的请求按新价扣」
+  ✓ 保存后高亮清掉
+
+管理员：站点设置与模型
+  ✓ 注册开关默认打开
+  ✓ 服务端：注册已关闭
+  ✓ 界面显示「已关闭」
+  ✓ 再打开：服务端注册已开放
+  ✓ 「模型与密钥」页签里看到两张生图卡
+  ✓ 有未保存改动时页签上有小圆点
+  ✓ 切走再回来，没保存的改动还在
+  ✓ 保存的补丁只含改动字段（凭管理员会话，不要令牌）
+  ✓ 管理员的设置窗口里有「模型与密钥」
+
+两套外观与窄屏
+  ✓ 窄屏（影楼）概览没有横向溢出：0px
+  ✓ 窄屏（影楼）用户表格变成卡片（表头隐藏）
+  ✓ 窄屏（影楼）卡片宽度在屏幕内：362
+  ✓ 窄屏（暗房）概览没有横向溢出：0px
+  ✓ 窄屏（暗房）用户表格变成卡片（表头隐藏）
+  ✓ 窄屏（暗房）卡片宽度在屏幕内：362
+  ✓ 全程没有页面报错
+
+全部通过
+exit=0
+
+$ node tests/e2e/run-admin.cjs --real   # 真服务端 + 临时库 + 本机假上游
+真服务端：http://127.0.0.1:55020（临时库 tmp/admin-e2e/real/xinghui.db，假上游 http://127.0.0.1:55019/v1）
+  ✓ 用户 mia_e2e 注册，到账 100 积分：200
+  ✓ 引导管理员首次登录，要求改密码
+  ✓ 没改密码前管理接口 403：403
+  ✓ 管理员改掉初始密码
+  ✓ 概览「今日注册」与服务端统计一致（管理员 + mia）：2
+  ✓ 三张折线
+  ✓ 详情余额 100
+  ✓ 流水里有注册赠送
+  ✓ 用户端 /api/me：余额 600
+  ✓ 从加油包（0）扣 1：前端拦下
+  ✓ 绕过前端直接调接口扣成负数：服务端 400 insufficient_wallet
+  ✓ 用户端：专业档、余额 2600、并发 3、批量 50：{"plan":"pro","limits":{"concurrency":3,"batchMax":50},"total":2600}
+  ✓ 用户下了一张小加油包订单（待支付）
+  ✓ 已收款后加油包 300 积分到账：300 / 2900
+  ✓ 改价后文生图 1K 按新价扣 13：{"charged":13,"balance":2887,"requestId":"srv_fef0830f37dc498dbe1f202ccbf9ce62"}
+  ✓ 生图请求打到的是本机假上游
+  ✓ 关闭注册后新注册 403 registration_closed
+  ✓ 再打开，health 里 registration=true
+  ✓ 「模型与密钥」读到两张生图卡
+  ✓ 重置密码后对方原会话失效
+  ✓ 用新密码能登录，且被要求先改密码
+  ✓ 禁用后对方立即被登出
+  ✓ 禁用后登录不了
+  ✓ 按钮变成「启用账号」
+  ✓ 全程没有页面报错
+
+全部通过
+exit=0

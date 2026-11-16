@@ -24,7 +24,7 @@ function check(ok, what, detail) {
 
 function startServer(env) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [SERVER], { env: { PATH: process.env.PATH, PORT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [SERVER], { env: { PATH: process.env.PATH, PORT: '0', XH_ACCOUNTS: '0', XH_CONFIG_FILE: join(work, 'config.json'), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     const st = { child, out: '', port: 0 };
     child.stdout.on('data', (d) => {
       st.out += d;
@@ -165,7 +165,9 @@ function raw(port, method, path, headers = {}) {
     console.log('  （没有 playwright 或示例照片，跳过浏览器部分）');
   } else {
     const s2 = await startServer({ XH_STATIC_DIR: www, XH_LOG_STATIC: '0' });
-    const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });
+    // 强制软件渲染时毛玻璃模糊会把截图拖到超时（Chromium 自身的行为，见 docs/验收/20261115-导出卡死修复/验收记录.md 第 8 节），启动器给页面注入关掉它的样式
+    const { launchSoftGpu } = require('../e2e/lib/soft-gpu.cjs');
+    const browser = await launchSoftGpu(chromium, { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });
     const errors = [];
     try {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true });

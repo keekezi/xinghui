@@ -1,0 +1,61 @@
+
+> xinghui-aesthetic@0.5.0 check:retouch-catalog
+> node scripts/check-retouch-catalog.mjs
+
+模型修图模板目录自检
+方案原文：逐字比对 761 处；aigen/presets.ts 已删除，跳过比对（删除前的比对结果见 docs/验收/20261115-模型修图/测试日志/catalog.log）
+
+品类            名称        分组         类型      风格  最长编译（字）
+maternity       孕妇照      portrait     portrait  6     1473
+children        儿童照      portrait     gentle    6     1421
+newborn         新生儿照    portrait     gentle    6     1452
+family          全家福      portrait     portrait  6     1504
+wedding         婚纱照      portrait     portrait  6     1511
+portrait        个人写真    portrait     portrait  6     1492
+hanfu           古风写真    portrait     portrait  6     1516
+couple          情侣照      milestones   portrait  6     1492
+graduation      毕业照      milestones   portrait  6     1502
+business        商务形象    milestones   portrait  6     1503
+idphoto         证件人像    milestones   portrait  6     1538
+travel          旅拍人像    milestones   portrait  6     1491
+senior          长辈肖像    milestones   portrait  6     1493
+product         电商产品    commercial   object    6     1267
+food            美食摄影    commercial   object    6     1251
+jewelry         珠宝饰品    commercial   object    6     1259
+fashion         服装拍摄    commercial   portrait  6     1505
+beauty          美妆产品    commercial   object    6     1252
+automobile      汽车摄影    commercial   object    6     1254
+interior        室内空间    scenes       object    6     1249
+architecture    建筑外观    scenes       object    6     1247
+landscape       自然风光    scenes       object    6     1247
+city            城市街景    scenes       object    6     1241
+pet             宠物摄影    scenes       object    6     1244
+plants          花卉植物    scenes       object    6     1247
+event           会议活动    documentary  portrait  6     1507
+sports          运动摄影    documentary  portrait  6     1506
+concert         舞台演出    documentary  portrait  6     1502
+wedding_report  婚礼纪实    documentary  portrait  6     1501
+restoration     老照片修复  documentary  object    6     1284
+document        文档与画作  documentary  object    6     1278
+
+一键改造          名称              分组  底图      小选项  最长编译（字）
+studio-retouch    影楼精修          精修  original  0       1249
+id-photo          证件照            精修  original  3       1273
+business          商务形象照        精修  original  0       1252
+solid-bg          换纯色背景        背景  original  4       1229
+gradient-bg       影棚渐变背景      背景  original  0       1235
+wedding-outdoor   婚纱外景氛围光    风格  original  0       1253
+japanese-airy     日系清透          风格  original  0       1230
+film              胶片质感          风格  original  0       1231
+new-chinese       新中式古风        风格  original  0       1255
+bw-portrait       黑白肖像          风格  original  0       1239
+kids-warm         亲子暖调          风格  original  0       1211
+remove-clutter    去除路人与杂物    修补  local     0       1234
+lift-backlight    提亮逆光与暗部    修补  local     0       1242
+smooth-clothes    服装去皱平整      修补  local     0       1225
+
+合计：品类 31（人像 16 · 轻修 2 · 非人像 13）· 风格 186 · 一键改造 14 · 局部预设 4 · 改脸型识别词 47 · 改写句 17
+编译 12884 种组合（含 800 字补充要求、改脸型、局部、本机成片底图），最长 1538 字（idphoto/mono/refined/局部/改脸型），上限 3800
+文本 499 段：「不是……而是……」句式 0 处；不带否定的改脸型识别词 0 处
+
+✓ 全部通过

@@ -2,29 +2,47 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LOOKS } from '@xinghui/recipe';
 import { diagnostics } from '../engine';
+import { openSettings, setView, toggleTheme } from '../shell';
+import { faceZoom } from '../mretouch/ModelStage';
+import { review } from '../mretouch/ReviewBar';
+import { enterRefine, mr, setMode } from '../mretouch/store';
 import { applyToAll, backToEmpty, closePanel, toast, loadSample, openExport, openPanel, pickFile, removeCurrent, replayIntro, resetAll, setLook, stepPhoto, store, toggleAi, toggleSplit, toggleZoom, undo } from '../state';
 
-/** needsPhoto：照片就绪才出现；needsBatch：两张及以上才出现；needsFiles：已经有用户照片（不是手绘示例）才出现；needsAi：服务端可用才出现 */
-interface Cmd { id: string; name: string; group: string; key?: string; needsPhoto?: boolean; needsBatch?: boolean; needsFiles?: boolean; needsAi?: boolean; run: () => void }
+/**
+ * needsPhoto：照片就绪才出现；needsBatch：两张及以上才出现；needsFiles：已经有用户照片（不是手绘示例）才出现；needsAi：服务端可用才出现；
+ * mode：只在本机修图 / 模型修图时出现（各自的快捷键不同）
+ */
+interface Cmd { id: string; name: string; group: string; key?: string; needsPhoto?: boolean; needsBatch?: boolean; needsFiles?: boolean; needsAi?: boolean; mode?: 'local' | 'model'; run: () => void }
 
 const COMMANDS: Cmd[] = [
-  ...LOOKS.map((l, i): Cmd => ({ id: l.id, name: `风格：${l.name}`, group: l.hint, key: String(i + 1), needsPhoto: true, run: () => setLook(l.id) })),
-  { id: 'export', name: '导出', group: '照片', key: 'E', needsPhoto: true, run: () => openPanel('export') },
-  { id: 'split', name: '分屏对比', group: '查看', key: 'C', needsPhoto: true, run: toggleSplit },
-  { id: 'zoom', name: '放大看细节', group: '查看', key: 'Z', needsPhoto: true, run: toggleZoom },
+  ...LOOKS.map((l, i): Cmd => ({ id: l.id, name: `风格：${l.name}`, group: l.hint, key: String(i + 1), needsPhoto: true, mode: 'local', run: () => setLook(l.id) })),
+  { id: 'export', name: '导出', group: '照片', key: 'E', needsPhoto: true, mode: 'local', run: () => openPanel('export') },
+  { id: 'export-m', name: '导出', group: '照片', needsPhoto: true, mode: 'model', run: () => openPanel('export') },
+  { id: 'split', name: '分屏对比', group: '查看', key: 'C', needsPhoto: true, mode: 'local', run: toggleSplit },
+  { id: 'zoom', name: '放大看细节', group: '查看', key: 'Z', needsPhoto: true, mode: 'local', run: toggleZoom },
+  { id: 'to-model', name: '切到模型修图', group: '修图方式 · 交给生图模型精修或改造', needsPhoto: true, mode: 'local', run: () => setMode('model') },
+  { id: 'to-local', name: '切到本机修图', group: '修图方式 · 在这台电脑上修，不上传', mode: 'model', run: () => { if (!mr.get().modeForced) setMode('local'); else toast('本机修图在这台电脑上用不了'); } },
+  { id: 'approve-all', name: '全部通过', group: '模型修图 · 和原片一致的成片一起通过', needsPhoto: true, mode: 'model', run: review.approveAll },
+  { id: 'pause', name: '暂停队列 / 继续', group: '模型修图 · 进行中的做完，不再开始新的', mode: 'model', run: review.togglePause },
+  { id: 'face', name: '脸部特写', group: '模型修图 · 放大到主脸并分屏', key: 'F', needsPhoto: true, mode: 'model', run: () => void faceZoom(!mr.get().compare.faceZoom) },
+  { id: 'region', name: '局部重做', group: '模型修图 · 框一块，只修这一块', needsPhoto: true, mode: 'model', run: review.region },
   { id: 'sheet', name: '修图单', group: '查看', needsPhoto: true, run: () => openPanel('sheet') },
-  { id: 'drawer', name: '更多调整', group: '调整', needsPhoto: true, run: () => openPanel('drawer') },
-  { id: 'undo', name: '撤销', group: '调整', key: '⌘Z', needsPhoto: true, run: undo },
-  { id: 'reset', name: '恢复默认', group: '调整', needsPhoto: true, run: resetAll },
+  { id: 'drawer', name: '更多调整', group: '调整', needsPhoto: true, mode: 'local', run: () => openPanel('drawer') },
+  { id: 'undo', name: '撤销', group: '调整', key: '⌘Z', needsPhoto: true, mode: 'local', run: undo },
+  { id: 'reset', name: '恢复默认', group: '调整', needsPhoto: true, mode: 'local', run: resetAll },
   { id: 'prev', name: '上一张', group: '这一批', key: '←', needsBatch: true, run: () => stepPhoto(-1) },
   { id: 'next', name: '下一张', group: '这一批', key: '→', needsBatch: true, run: () => stepPhoto(1) },
-  { id: 'apply-all', name: '应用到全部', group: '这一批 · 风格、强度和滑杆', needsBatch: true, needsPhoto: true, run: applyToAll },
+  { id: 'apply-all', name: '应用到全部', group: '这一批 · 风格、强度和滑杆', needsBatch: true, needsPhoto: true, mode: 'local', run: applyToAll },
   { id: 'export-all', name: '导出全部', group: '这一批', needsBatch: true, needsPhoto: true, run: () => openExport('all') },
   { id: 'remove', name: '移除这一张', group: '这一批', key: 'Del', needsBatch: true, run: removeCurrent },
   { id: 'append', name: '追加照片', group: '这一批', needsFiles: true, run: pickFile },
   { id: 'open', name: '选择照片', group: '照片 · 可多选', run: pickFile },
   { id: 'sample', name: '打开示例', group: '照片', run: loadSample },
   { id: 'close', name: '换一张照片', group: '照片', needsPhoto: true, run: backToEmpty },
+  { id: 'refine', name: '模型精修', group: '照片 · 切到模型修图，档次精修，以本机成片为底', needsFiles: true, run: enterRefine },
+  { id: 'create', name: '文生图工作台', group: '工作台 · 用提示词出商业配图', run: () => setView('create') },
+  { id: 'settings', name: '设置', group: '其他 · 模型与密钥', run: () => openSettings('models') },
+  { id: 'theme', name: '切换外观', group: '其他 · 暗房 / 影楼', run: toggleTheme },
   { id: 'intro', name: '重播开场', group: '其他', run: replayIntro },
   { id: 'diag', name: '复制诊断信息', group: '其他 · 显卡、浏览器和报错，不含照片', run: copyDiagnostics },
   // 名字随开关状态变化，见下面的 label()
@@ -37,6 +55,7 @@ export function Palette() {
   const count = store.use((s) => s.photos.length);
   const aiAvailable = store.use((s) => s.aiAvailable);
   const aiEnabled = store.use((s) => s.aiEnabled);
+  const mode = mr.use((s) => s.mode);
   const label = (c: Cmd) => (c.id === 'ai' ? `AI 微调：${aiEnabled ? '开（点一下关闭）' : '关（点一下打开）'}` : c.name);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
@@ -45,9 +64,9 @@ export function Palette() {
   const list = useMemo(() => {
     const k = q.trim().toLowerCase();
     return COMMANDS.filter(
-      (c) => (ready || !c.needsPhoto) && (count > 1 || !c.needsBatch) && (count > 0 || !c.needsFiles) && (aiAvailable || !c.needsAi) && (!k || `${c.name}${c.group}${c.id}`.toLowerCase().includes(k)),
+      (c) => (!c.mode || c.mode === mode) && (ready || !c.needsPhoto) && (count > 1 || !c.needsBatch) && (count > 0 || !c.needsFiles) && (aiAvailable || !c.needsAi) && (!k || `${c.name}${c.group}${c.id}`.toLowerCase().includes(k)),
     );
-  }, [q, ready, count, aiAvailable]);
+  }, [q, ready, count, aiAvailable, mode]);
 
   useEffect(() => {
     if (open) {

@@ -1,0 +1,247 @@
+/* 文生图工作台的共用小组件样式（ui.tsx）。包 B、包 C 直接用这些类名，只加不改。
+   颜色只引用 tokens.css 的变量，半透明用 color-mix；动效始终开启，不跟随系统的「减少动态效果」。
+   动效参数取自 Motion Prompt（MIT © 2026 Shohei Ohtaki），编号写在各处注释里。 */
+
+/* 工作台自己的尺寸与颜色变量。浮层也在 .t2i 里面，所以都能取到 */
+.t2i {
+  --t2i-r: var(--r-card);
+  --t2i-gap: 12px;
+  --t2i-hot: var(--accent-2, var(--accent));
+  --t2i-hot-ink: var(--accent-ink);
+  --t2i-ok: var(--ok, var(--accent));
+  --t2i-panel: var(--panel, var(--surface));
+  --t2i-scrim: var(--scrim, color-mix(in srgb, var(--bg) 68%, transparent));
+  --t2i-shadow: var(--shadow-pop, 0 22px 56px color-mix(in srgb, var(--bg) 60%, transparent));
+  --t2i-shadow-s: 0 6px 18px color-mix(in srgb, var(--bg) 36%, transparent);
+  --t2i-hover: color-mix(in srgb, var(--text) 7%, transparent);
+  --t2i-press: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.t2i[data-layout="studio"] { --t2i-r: 16px; --t2i-gap: 16px; }
+
+.t2i-icon { flex: none; display: block; }
+
+/* ———————————————— 图标按钮 ———————————————— */
+.t2i-icon-btn {
+  flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: var(--r-control); color: var(--text-2);
+  /* 悬停上浮：Motion Prompt #081 Hover lift */
+  transition: background var(--t-base) var(--ease), color var(--t-base) var(--ease), transform 0.3s var(--ease-out-cubic), opacity var(--t-base);
+}
+.t2i-icon-btn:hover:not(:disabled) { background: var(--t2i-hover); color: var(--text); transform: translateY(-1px); }
+.t2i-icon-btn:active:not(:disabled) { background: var(--t2i-press); transform: scale(0.9); transition-duration: 0.08s; }
+.t2i-icon-btn.is-active { color: var(--accent); background: var(--accent-soft); }
+.t2i-icon-btn:disabled { opacity: 0.35; cursor: default; }
+.t2i button:focus-visible, .t2i input:focus-visible, .t2i textarea:focus-visible, .t2i select:focus-visible, .t2i [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ———————————————— 文本输入 ———————————————— */
+.t2i-input {
+  width: 100%; min-height: 32px; padding: 6px 10px; border-radius: var(--r-control); font: inherit; color: var(--text);
+  background: var(--bg); border: 1px solid var(--line-strong); outline: none; user-select: text; -webkit-user-select: text;
+  transition: border-color var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease), background var(--t-base) var(--ease);
+}
+textarea.t2i-input { display: block; resize: vertical; line-height: 1.6; }
+.t2i-input::placeholder { color: var(--text-3); }
+.t2i-input:hover { border-color: color-mix(in srgb, var(--text) 30%, transparent); }
+.t2i-input:focus, .t2i-input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.t2i-input:disabled { opacity: 0.5; }
+.t2i-input.is-bad { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent); }
+
+/* ———————————————— 小角标 ———————————————— */
+.t2i-badge {
+  display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 7px; border-radius: var(--r-pill); white-space: nowrap;
+  font-size: var(--fs-caption); line-height: 1; color: var(--text-2); background: var(--t2i-hover); border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.t2i-badge.is-accent { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.t2i-badge.is-hot { color: var(--t2i-hot-ink); background: var(--t2i-hot); border-color: transparent; font-weight: 600; }
+.t2i-badge.is-warn { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); border-color: transparent; }
+.t2i-badge.is-ok { color: var(--t2i-ok); background: color-mix(in srgb, var(--t2i-ok) 14%, transparent); border-color: transparent; }
+
+/* ———————————————— 标签 ———————————————— */
+.t2i-chip {
+  display: inline-flex; align-items: center; max-width: 100%; height: 26px; padding: 0 10px; border-radius: var(--r-pill); white-space: nowrap;
+  color: var(--text-2); background: var(--t2i-hover); border: 1px solid var(--line);
+  transition: background var(--t-base) var(--ease), color var(--t-base) var(--ease), border-color var(--t-base) var(--ease), transform 0.3s var(--ease-out-cubic), box-shadow 0.3s var(--ease-out-cubic);
+  /* 入场：Motion Prompt #041 Stagger，回弹缓出 */
+  animation: t2i-chip-in 0.32s var(--ease-back-out) both;
+}
+.t2i-chip-main { overflow: hidden; text-overflow: ellipsis; font: inherit; color: inherit; }
+.t2i-chip.is-btn { cursor: pointer; }
+.t2i-chip.is-btn:hover { color: var(--text); border-color: var(--line-strong); transform: translateY(-1px); box-shadow: var(--t2i-shadow-s); }
+.t2i-chip.is-btn:active { transform: scale(0.95); transition-duration: 0.08s; }
+.t2i-chip.is-on { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.t2i-chip.has-x { padding-right: 3px; gap: 2px; }
+.t2i-chip-x { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: var(--text-3); transition: background var(--t-base), color var(--t-base), transform 0.3s var(--ease-out-cubic); }
+.t2i-chip-x:hover { color: var(--text); background: var(--t2i-press); transform: rotate(90deg); }
+@keyframes t2i-chip-in { from { opacity: 0; transform: scale(0.8); } }
+
+/* ———————————————— 分组 ———————————————— */
+.t2i-field { display: grid; gap: 8px; min-width: 0; }
+.t2i-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+.t2i-field-label { font-size: var(--fs-caption); letter-spacing: 0.08em; color: var(--text-3); }
+.t2i-field-action { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); }
+.t2i-field-hint { font-size: var(--fs-caption); line-height: 1.6; color: var(--text-3); }
+
+/* ———————————————— 卡片 ———————————————— */
+.t2i-card { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.t2i-card-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; margin-bottom: 10px; }
+.t2i-card-head h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+.t2i-card-action { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+.t2i-card-body { min-width: 0; min-height: 0; flex: 1; }
+/* 影楼：白色大圆角卡片。入场：Motion Prompt #092 Page transition */
+.t2i[data-layout="studio"] .t2i-card {
+  padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--t2i-r);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent), 0 8px 24px color-mix(in srgb, var(--text) 5%, transparent);
+  animation: t2i-rise 0.45s var(--ease-out-quint) both;
+}
+@keyframes t2i-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes t2i-fade { from { opacity: 0; } }
+
+/* ———————————————— 浮层 ———————————————— */
+.t2i-dialog-scrim {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px;
+  background: var(--t2i-scrim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: t2i-fade 0.22s var(--ease-out-cubic) both;
+}
+.t2i-dialog-scrim .t2i-dialog-scrim { z-index: 70; }
+.t2i-dialog {
+  display: flex; flex-direction: column; width: min(640px, 100%); max-height: min(100%, 880px); min-height: 0; outline: none;
+  background: var(--t2i-panel); border: 1px solid var(--line-strong); border-radius: calc(var(--t2i-r) + 2px); box-shadow: var(--t2i-shadow);
+  /* 入场：Motion Prompt #051 Modal，0.3 s 五次缓出 */
+  animation: t2i-dialog-in 0.32s var(--ease-out-quint) both; transform-origin: 50% 40%; overflow: hidden;
+}
+.t2i-dialog.is-sm { width: min(420px, 100%); }
+.t2i-dialog.is-lg { width: min(960px, 100%); }
+.t2i-dialog.is-full { width: 100%; height: 100%; max-height: none; }
+.t2i-dialog-scrim.is-full { padding: 12px; }
+.t2i-dialog-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--line); }
+.t2i-dialog-head h2 { margin: 0; font-size: var(--fs-label); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t2i-dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 20px; overscroll-behavior: contain; }
+.t2i-dialog-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+@keyframes t2i-dialog-in { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
+.t2i-confirm-body { margin: 0; color: var(--text-2); line-height: 1.7; white-space: pre-line; user-select: text; }
+.t2i .btn.t2i-btn-danger { background: var(--danger); color: var(--accent-ink); }
+.t2i .btn.t2i-btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 86%, var(--text)); box-shadow: 0 10px 26px color-mix(in srgb, var(--danger) 30%, transparent); }
+
+/* ———————————————— 下拉菜单 ———————————————— */
+.t2i-menu { position: relative; display: inline-flex; }
+.t2i-menu-trigger { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; border-radius: var(--r-control); color: var(--text-2); transition: background var(--t-base), color var(--t-base); }
+.t2i-menu-trigger:hover, .t2i-menu.is-open .t2i-menu-trigger { background: var(--t2i-hover); color: var(--text); }
+.t2i-menu-list {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; display: grid; gap: 2px; min-width: 168px; max-width: 280px; max-height: 60vh; overflow: auto; padding: 5px;
+  background: var(--t2i-panel); border: 1px solid var(--line-strong); border-radius: var(--r-card); box-shadow: var(--t2i-shadow);
+  /* 展开：Motion Prompt #053 Dropdown，0.2 s 五次缓出 */
+  animation: t2i-menu-in 0.2s var(--ease-out-quint) both; transform-origin: 20px 0;
+}
+.t2i-menu-list.is-right { left: auto; right: 0; transform-origin: calc(100% - 20px) 0; }
+.t2i-menu-list.is-up { top: auto; bottom: calc(100% + 6px); transform-origin: 20px 100%; }
+.t2i-menu-list button {
+  display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 10px; border-radius: var(--r-control); text-align: left; white-space: nowrap; color: var(--text-2);
+  transition: background var(--t-fast), color var(--t-fast), padding var(--t-base) var(--ease);
+  animation: t2i-rise 0.25s calc(var(--i, 0) * 18ms) var(--ease-out-quint) both;
+}
+.t2i-menu-list button span { overflow: hidden; text-overflow: ellipsis; }
+.t2i-menu-list button:hover:not(:disabled), .t2i-menu-list button:focus-visible { background: var(--t2i-hover); color: var(--text); padding-left: 13px; outline: none; }
+.t2i-menu-list button.is-danger { color: var(--danger); }
+.t2i-menu-list button.is-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.t2i-menu-list button:disabled { opacity: 0.4; cursor: default; }
+@keyframes t2i-menu-in { from { opacity: 0; transform: translateY(-6px) scale(0.96); } }
+
+/* ———————————————— 空状态 ———————————————— */
+.t2i-empty { display: grid; justify-items: center; align-content: center; gap: 8px; padding: 36px 20px; text-align: center; color: var(--text-2); min-height: 160px; }
+.t2i-empty-icon {
+  display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 4px; border-radius: 50%; color: var(--text-3);
+  background: var(--t2i-hover); border: 1px dashed var(--line-strong);
+  animation: t2i-pop 0.5s var(--ease-back-out) both, t2i-float 3.6s 0.5s var(--ease-in-out-cubic) infinite;
+}
+.t2i-empty-title { margin: 0; font-size: var(--fs-label); color: var(--text); animation: t2i-rise 0.5s 0.08s var(--ease-out-quint) both; }
+.t2i-empty-desc { margin: 0; max-width: 34em; line-height: 1.7; color: var(--text-3); animation: t2i-rise 0.5s 0.16s var(--ease-out-quint) both; }
+.t2i-empty-act { margin-top: 8px; animation: t2i-rise 0.5s 0.24s var(--ease-out-quint) both; }
+@keyframes t2i-pop { from { opacity: 0; transform: scale(0.6); } }
+@keyframes t2i-float { 50% { transform: translateY(-4px); } }
+
+/* ———————————————— 进度条 ———————————————— */
+.t2i-progress { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.t2i-progress-track { position: relative; flex: 1; height: 4px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.t2i-progress-track i { position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); transition: transform 0.6s var(--ease-out-cubic); }
+/* 不确定进度：一段光带来回扫，Motion Prompt #071 Indeterminate */
+.t2i-progress.is-busy .t2i-progress-track i { width: 40%; inset: 0 auto 0 0; transform: none; animation: t2i-busy 1.15s var(--ease-in-out-cubic) infinite; }
+.t2i-progress-label { flex: none; font-size: var(--fs-caption); color: var(--text-3); }
+@keyframes t2i-busy { from { translate: -100% 0; } to { translate: 250% 0; } }
+
+/* ———————————————— 搜索框 ———————————————— */
+.t2i-search {
+  position: relative; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: var(--r-pill); color: var(--text-3);
+  background: var(--bg); border: 1px solid var(--line-strong);
+  transition: border-color var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease), color var(--t-base);
+}
+.t2i-search:hover { border-color: color-mix(in srgb, var(--text) 30%, transparent); }
+.t2i-search:focus-within { color: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.t2i-search input { flex: 1; min-width: 0; height: 100%; padding: 0; font: inherit; color: var(--text); background: none; border: 0; outline: none; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; }
+.t2i .t2i-search input:focus-visible { outline: none; }
+.t2i-search input::placeholder { color: var(--text-3); }
+.t2i-search input::-webkit-search-cancel-button { display: none; }
+.t2i-search-x { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: var(--text-3); background: var(--t2i-hover); animation: t2i-pop 0.25s var(--ease-back-out) both; transition: background var(--t-base), color var(--t-base), transform 0.3s var(--ease-out-cubic); }
+.t2i-search-x:hover { color: var(--text); background: var(--t2i-press); transform: rotate(90deg); }
+
+/* ———————————————— 开关 ———————————————— */
+.t2i-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 26px; text-align: left; color: var(--text-2); transition: color var(--t-base), opacity var(--t-base); }
+.t2i-switch:hover:not(:disabled) { color: var(--text); }
+.t2i-switch:disabled { opacity: 0.4; cursor: default; }
+.t2i-switch-track { position: relative; flex: none; width: 32px; height: 18px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 18%, transparent); transition: background var(--t-base) var(--ease); }
+/* 滑块：Motion Prompt #061 Toggle，0.25 s 回弹 */
+.t2i-switch-track i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); box-shadow: 0 1px 3px color-mix(in srgb, var(--bg) 50%, transparent); transition: transform 0.25s var(--ease-back-out), background var(--t-base), width var(--t-fast); }
+.t2i-switch:active:not(:disabled) .t2i-switch-track i { width: 18px; }
+.t2i-switch.is-on .t2i-switch-track { background: var(--accent); }
+.t2i-switch.is-on .t2i-switch-track i { transform: translateX(14px); background: var(--accent-ink); }
+.t2i-switch.is-on:active:not(:disabled) .t2i-switch-track i { transform: translateX(10px); }
+
+/* ———————————————— 下拉选择 ———————————————— */
+.t2i-select { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; color: var(--text-2); }
+.t2i-select select {
+  width: 100%; height: 32px; padding: 0 28px 0 10px; border-radius: var(--r-control); font: inherit; color: var(--text); cursor: pointer;
+  background: var(--bg); border: 1px solid var(--line-strong); -webkit-appearance: none; appearance: none; text-overflow: ellipsis;
+  transition: border-color var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease);
+}
+.t2i-select select:hover { border-color: color-mix(in srgb, var(--text) 30%, transparent); }
+.t2i-select select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.t2i-select option { color: var(--text); background: var(--surface); }
+.t2i-select .t2i-icon { position: absolute; right: 9px; pointer-events: none; transition: transform var(--t-base) var(--ease); }
+.t2i-select:hover .t2i-icon { transform: translateY(1px); }
+
+/* ———————————————— 提示气泡：任何元素写 data-tip="文字" ———————————————— */
+.t2i [data-tip] { position: relative; }
+.t2i [data-tip]::after {
+  content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 45; width: max-content; max-width: 240px; padding: 5px 9px; border-radius: var(--r-control);
+  font-size: var(--fs-caption); font-weight: 400; letter-spacing: 0; line-height: 1.5; white-space: normal; text-align: left; color: var(--bg); background: var(--text);
+  box-shadow: var(--t2i-shadow-s); pointer-events: none; opacity: 0; transform: translate(-50%, 4px) scale(0.96); transform-origin: 50% 100%;
+  transition: opacity var(--t-base) var(--ease), transform var(--t-base) var(--ease-out-quint);
+}
+.t2i [data-tip]:hover::after, .t2i [data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: 0.35s; }
+.t2i [data-tip][data-tip-side="bottom"]::after { bottom: auto; top: calc(100% + 8px); transform-origin: 50% 0; }
+.t2i [data-tip][data-tip-side="right"]::after { left: calc(100% + 8px); bottom: auto; top: 50%; transform: translate(-4px, -50%) scale(0.96); transform-origin: 0 50%; }
+.t2i [data-tip][data-tip-side="right"]:hover::after, .t2i [data-tip][data-tip-side="right"]:focus-visible::after { transform: translate(0, -50%); }
+.t2i [data-tip][data-tip-side="left"]::after { left: auto; right: calc(100% + 8px); bottom: auto; top: 50%; transform: translate(4px, -50%) scale(0.96); transform-origin: 100% 50%; }
+.t2i [data-tip][data-tip-side="left"]:hover::after, .t2i [data-tip][data-tip-side="left"]:focus-visible::after { transform: translate(0, -50%); }
+
+/* ———————————————— 提示条：Motion Prompt #056 Toast ———————————————— */
+.t2i-toast {
+  position: fixed; left: 50%; bottom: 28px; z-index: 80; translate: -50% 0; display: flex; align-items: center; gap: 12px; max-width: min(560px, calc(100vw - 24px));
+  padding: 9px 16px; border-radius: var(--r-pill); color: var(--text); background: var(--t2i-panel); border: 1px solid var(--line-strong); box-shadow: var(--t2i-shadow);
+  animation: t2i-toast var(--life, 3.6s) var(--ease-out-quint) both;
+}
+.t2i-toast.has-action { padding-right: 8px; }
+.t2i-toast-act { flex: none; padding: 3px 12px; border-radius: var(--r-pill); color: var(--accent); font-weight: 600; letter-spacing: 0.06em; transition: background var(--t-base), transform 0.3s var(--ease-out-cubic); }
+.t2i-toast-act:hover { background: var(--accent-soft); transform: translateY(-1px); }
+@keyframes t2i-toast { 0% { opacity: 0; transform: translateY(16px) scale(0.96); } 8%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(6px); } }
+
+/* 通用滚动条：细、跟随文字色 */
+.t2i * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }
+
+@media (max-width: 760px) {
+  .t2i-dialog-scrim { padding: 10px; align-items: end; }
+  .t2i-dialog { max-height: calc(100% - 24px); animation-name: t2i-sheet-up; }
+  .t2i-dialog-body { padding: 14px 16px 18px; }
+  .t2i-dialog-foot { padding: 10px 16px; }
+  .t2i-toast { bottom: 132px; }
+}
+@keyframes t2i-sheet-up { from { opacity: 0; transform: translateY(40px); } }

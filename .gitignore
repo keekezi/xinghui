@@ -7,7 +7,11 @@ tests/golden/meta.json
 __pycache__/
 .env
 tmp/
+# 网页上保存的模型配置（含密钥），见 XH_CONFIG_FILE
+data/
 .DS_Store
 tests/relight/*.bin
 tests/relight/meta.json
 apps/web/dist-esbuild/
+# 改动前的本地备份（回滚点），验收后删除，不进版本库
+backups/

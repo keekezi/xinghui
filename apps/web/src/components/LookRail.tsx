@@ -5,6 +5,7 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { LOOKS, type LookId } from '@xinghui/recipe';
 import { getSession, toParams } from '../engine';
 import { setLook, store } from '../state';
+import { ModeSwitch } from '../mretouch/ModeSwitch';
 import { Portrait } from './Portrait';
 
 /** 强度、滑杆停下多久后才刷新小样（毫秒）：拖动中不刷 */
@@ -85,6 +86,8 @@ export function LookRail() {
 
   return (
     <aside className="rail" aria-label="风格">
+      {/* 修图方式：本机修图 / 模型修图（mretouch/ModeSwitch） */}
+      <div className="rail-mode"><ModeSwitch /></div>
       <div className="rail-list" role="radiogroup" style={{ ['--i' as string]: i } as CSSProperties}>
         <span className="rail-hl" />
         {LOOKS.map((l, n) => (

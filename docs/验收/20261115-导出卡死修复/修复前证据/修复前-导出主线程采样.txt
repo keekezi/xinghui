@@ -1,0 +1,25 @@
+已生成 dist-preview/星绘本地预览.html（1646 KB，含 D:\龙虾工作文档\agents\coder\星绘美学版\apps\web\public\samples\sample.jpg，只在本机用，不要提交或外发）
+
+[1] 原尺寸导出（2560×3414，屏幕精修档 1536×2048）
+   94855 ms  toBlob :-1
+    7732 ms  (idle) :-1
+     405 ms  (program) :-1
+      46 ms  readPixels :-1
+      44 ms  tick :3
+      28 ms  texImage2D :-1
+      23 ms  querySelector :-1
+      18 ms  renderSetPixels ort.local/?tier=high:23248
+      12 ms  (garbage collector) :-1
+      11 ms  setTimeout :-1
+      11 ms  P.<computed> :8
+       6 ms   ort.local/?tier=high:25947
+       5 ms  settle ort.local/?tier=high:19373
+       4 ms  beginWork ort.local/?tier=high:10700
+       4 ms  putImageData :-1
+       2 ms  getListener ort.local/?tier=high:6284
+  面板：原尺寸（2560 × 3414） | 长边 3000 | 长边 2000；将导出 2560 × 3414 像素；导出 103.1 秒
+  ✓ 面板写「原尺寸（2560 × 3414）」，没有 TIFF：原尺寸（2560 × 3414） | 长边 3000 | 长边 2000
+  ✓ 导出的 JPEG 是原尺寸：2560×3414
+  ✓ JPEG 带只含方向与 sRGB 的 EXIF：第 24 字节
+  ✓ 导出期间进度条在走：15 个不同的进度
+  导出期间主线程最长空档 94884 ms（setTimeout 量），最长不出帧 94869 ms（软件渲染时 GPU 进程忙）

@@ -2,11 +2,13 @@
 // 用户照片且引擎就绪时，两层是引擎画布：下层原片（会话就绪或换档时画一次），上层成片（参数一变就在下一帧合成一次）。
 // 预览档换成精修档（rev 变了）时，两层在同一帧里按新尺寸重画：画布的 CSS 尺寸不变，只是更清晰，不闪。
 // 拖滑杆、换风格只改合成着色器的参数：不触发任何 CPU 重算，也不重建纹理。
-// 手绘示例、或引擎不可用时，退回示意效果：占位人像 / 照片上叠一层 CSS 调色。
+// 手绘示例时是示意效果：占位人像上叠一层 CSS 调色。
+// 真实照片而引擎不可用时：只显示原片本身（不叠假调色），中央是引导卡（mretouch/EngineGuide），系统同时切到模型修图。
 import { useEffect, useRef, type CSSProperties, type PointerEvent } from 'react';
 import { LOOKS } from '@xinghui/recipe';
 import { getSession, toParams } from '../engine';
 import { addFiles, DEV_STEPS, setComparing, setDragging, setSplitX, store } from '../state';
+import { EngineGuide, SlowHint } from '../mretouch/EngineGuide';
 import { AiMark } from './AiMark';
 import { EmptyState } from './EmptyState';
 import { Portrait } from './Portrait';
@@ -28,8 +30,7 @@ export function Stage() {
   const engineId = store.use((s) => s.engineId);
   const rev = store.use((s) => s.rev);
   const engineNote = store.use((s) => s.engineNote);
-  const engineCode = store.use((s) => s.engineCode);
-  const batch = store.use((s) => s.photos.length > 0);
+    const batch = store.use((s) => s.photos.length > 0);
 
   const frame = useRef<HTMLDivElement>(null);
   const splitting = useRef(false);
@@ -104,7 +105,8 @@ export function Stage() {
         ['--light' as string]: 0.94 + (adjust.light / 100) * 0.1,
         ['--glow' as string]: adjust.glow / 100,
       };
-  const note = !photo ? '示例为手绘占位图 · 不是真实照片' : engine === 'failed' ? engineNote : null;
+  const note = !photo ? '示例为手绘占位图 · 不是真实照片' : null;
+  void engineNote;
 
   return (
     <main
@@ -146,6 +148,11 @@ export function Stage() {
                 </div>
                 <div className="layer layer-after" style={afterStyle}><canvas ref={after} data-layer="after" /></div>
               </div>
+            ) : photo && engine === 'failed' ? (
+              // 引擎不可用的真实照片：原片本身，没有成片层
+              <div className="frame-zoom">
+                <div className="layer"><img src={photo.url} alt="" draggable={false} /></div>
+              </div>
             ) : photo && engine === 'working' ? (
               // 正在为这一张建会话：只垫缩略图（没有就用原图），不加载成片层，显影扫光照常
               <div className="frame-zoom">
@@ -184,7 +191,9 @@ export function Stage() {
           {/* 左上角状态：显影时逐步报告，完成后显示当前是原片还是成片；模型建议生效时旁边多一个「AI 微调」 */}
           <div className="status">
             <span className="status-clip" aria-live="polite">
-            {ready ? (
+            {ready && photo && engine === 'failed' ? (
+              <span className="status-line"><i className="dot" />原片 · 本机修图用不了</span>
+            ) : ready ? (
               <span key={comparing ? 'b' : 'a'} className="status-line">
                 <i className={comparing || !personOn ? 'dot' : 'dot dot-on'} />
                 {comparing || !personOn ? '原片' : <>成片 · {lookName} <b className="num">{strength}</b></>}
@@ -199,12 +208,14 @@ export function Stage() {
             {live && <AiMark />}
           </div>
 
-          {ready && !split && (
+          {ready && !split && !(photo && engine === 'failed') && (
             <div className="hint">
               <span className="hint-kbd">按住 <kbd>空格</kbd> 或</span>按住照片 看原片
             </div>
           )}
-          {note && <div className="demo-note" title={engine === 'failed' && engineCode ? `原因码：${engineCode}（命令面板「复制诊断信息」可拿到详情）` : undefined}>{note}</div>}
+          {note && <div className="demo-note">{note}</div>}
+          {photo && engine === 'failed' && <EngineGuide />}
+          <SlowHint />
         </div>
       )}
       <div className="drop-veil" aria-hidden="true">

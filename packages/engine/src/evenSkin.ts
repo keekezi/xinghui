@@ -1,7 +1,7 @@
 // 三频段匀肤：只衰减中频（色块、暗沉、泛红），高频纹理与低频光影原样保留。
 // 与 reference/retouch_core.py 的 even_skin(protect_structure=False) 逐像素对照，见 tests/golden。
 import { GLContext, SHADER_HEAD } from './gl';
-import { GLSL_UPSAMPLE, type Gpu, type Program, type Tex } from './gpu';
+import { GLSL_UPSAMPLE, type Gpu, type Program, type Tex, type WaitOptions } from './gpu';
 import { GLSL_COLOR } from './color';
 import { codecGlsl } from './codec';
 
@@ -261,10 +261,10 @@ export class EvenSkinGPU {
   }
 
   /** 同 measure，但读回不阻塞主线程（见 Gpu.readAsync）。纹理在调用时就已提交，之后会话被释放也不影响。 */
-  async measureAsync(orig: Tex, after: Tex, iod: number): Promise<{ blotchReduction: number; textureKept: number }> {
+  async measureAsync(orig: Tex, after: Tex, iod: number, wait?: WaitOptions): Promise<{ blotchReduction: number; textureKept: number }> {
     const s2 = this.energyTex(orig, after, iod);
     try {
-      return energyRatios(await this.gpu.readAsync(s2));
+      return energyRatios(await this.gpu.readAsync(s2, { step: '修图单实测读回', ...wait }));
     } finally {
       this.gpu.free(s2);
     }

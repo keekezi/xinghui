@@ -6,6 +6,8 @@
 //   5. undoPatch 后成片逐像素恢复
 //   6. 切到别的照片再切回来，补丁还在；导出（原尺寸）包含补丁
 // 需要 apps/web/public/samples/sample.jpg。截图写到 tmp/patch/。
+// 软件渲染（SwiftShader）下 backdrop-filter 会让合成器积压、截图极慢：测试里关掉它，原因见 tests/e2e/lib/soft-gpu.cjs
+const { launchSoftGpu } = require('./lib/soft-gpu.cjs');
 const { execFileSync } = require('node:child_process');
 const { existsSync, mkdirSync, rmSync } = require('node:fs');
 const { join } = require('node:path');
@@ -65,7 +67,7 @@ function seam(s, r) {
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   execFileSync(process.execPath, [join(root, 'scripts/build-preview.cjs')], { env: { ...process.env, XH_SAMPLE: sample }, stdio: 'ignore' });
-  const browser = await chromium.launch(LAUNCH);
+  const browser = await launchSoftGpu(chromium, LAUNCH);
   try {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true });
     const page = await ctx.newPage();

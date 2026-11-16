@@ -41,6 +41,16 @@ export function saveSetting(on: boolean) {
 // ———— 健康检查 ————
 
 let probing: Promise<boolean> | null = null;
+/**
+ * 本次打开期间停用：/api/health 只说密钥配没配（keyConfigured），说不出视觉模型在这个密钥下存不存在。
+ * 服务端对上游失败一律回 200 + { advice: null, detail: 'upstream_status: 404' }；第一次见到 404（模型不存在 / 不对这个分组开放）
+ * 就在这次打开期间不再请求，免得每张照片都打一次注定失败的上游。刷新页面后重新试。
+ */
+let offForSession = false;
+/** 这次打开期间是不是已经因为上游 404 停用了 */
+export function disabledForSession(): boolean {
+  return offForSession;
+}
 
 /** 带超时的 fetch。外部 signal 中断时同样中断。 */
 async function fetchWithTimeout(url: string, init: RequestInit, ms: number, outer?: AbortSignal): Promise<Response> {
@@ -65,6 +75,7 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms: number, oute
  * 多次调用返回同一个结果。
  */
 export function probe(): Promise<boolean> {
+  if (offForSession) return Promise.resolve(false);
   if (!probing) {
     probing = (async () => {
       if (typeof window === 'undefined' || !/^https?:$/.test(window.location.protocol)) return false;
@@ -119,6 +130,7 @@ export interface AdviceReply {
  * 返回 null：没拿到可用的建议（网络错误、超时、非 200、advice 为 null）。被取消时也返回 null，调用方自己判断是否过期。
  */
 export async function requestAdvice(preview: string, facts: RecipeFacts, recipe: FullRecipe, signal: AbortSignal): Promise<AdviceReply | null> {
+  if (offForSession) return null;
   try {
     const r = await fetchWithTimeout(
       '/api/advice',
@@ -129,7 +141,8 @@ export async function requestAdvice(preview: string, facts: RecipeFacts, recipe:
     if (!r.ok) return null;
     const j: unknown = await r.json();
     if (!j || typeof j !== 'object') return null;
-    const o = j as { advice?: unknown; model?: unknown };
+    const o = j as { advice?: unknown; model?: unknown; detail?: unknown };
+    if (!o.advice && typeof o.detail === 'string' && /upstream_status:\s*404\b/.test(o.detail)) offForSession = true;
     if (!o.advice || typeof o.advice !== 'object') return null;
     const reasonRaw = (o.advice as { reason?: unknown }).reason;
     return {

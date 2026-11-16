@@ -79,7 +79,7 @@ export function RetouchSheet() {
     if (typeof ms === 'number' && ms > 0) note += ` 这张出片用时 ${(ms / 1000).toFixed(1)} 秒。`;
   } else if (photo) {
     // 引擎没有运行（失败或还在处理）：不拿示例内容冒充
-    done = [['示意', engine === 'working' ? '还在处理这张照片' : '修图引擎没有运行，画面只是示意效果，没有实际修图']];
+    done = [['说明', engine === 'working' ? '还在处理这张照片' : '本机修图没有运行，这张照片没有实际修图。可以用模型修图']];
     kept = [];
     note = '';
   }

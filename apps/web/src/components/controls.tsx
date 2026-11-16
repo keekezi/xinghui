@@ -63,7 +63,7 @@ export function Slider({ value, onChange, onStart, onReset, label, min = 0, max 
 interface SegProps<T extends string> {
   value: T;
   /** disabled 的选项照常显示，但点不了 */
-  options: readonly { id: T; label: ReactNode; disabled?: boolean }[];
+  options: readonly { id: T; label: ReactNode; disabled?: boolean; /** 悬停提示（常用来说明为什么点不了） */ title?: string }[];
   onChange: (v: T) => void;
   label: string;
 }
@@ -75,7 +75,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
     <div className="seg" role="radiogroup" aria-label={label} style={{ ['--n' as string]: options.length, ['--i' as string]: i } as CSSProperties}>
       <span className="seg-thumb" />
       {options.map((o) => (
-        <button key={o.id} type="button" role="radio" aria-checked={o.id === value} className={o.id === value ? 'is-on' : ''} disabled={o.disabled} onClick={() => onChange(o.id)}>
+        <button key={o.id} type="button" role="radio" aria-checked={o.id === value} className={o.id === value ? 'is-on' : ''} disabled={o.disabled} title={o.title} onClick={() => onChange(o.id)}>
           {o.label}
         </button>
       ))}

@@ -5,6 +5,8 @@
 //   4. 导出期间界面不卡死：进度条在走，主线程最长的一段空档记录下来
 //   5. 内存小的电脑（navigator.deviceMemory = 1）：面板写「这台电脑最大能导出 W × H」，导出的就是这个尺寸
 // 需要 apps/web/public/samples/sample.jpg。截图与导出文件写到 tmp/export/。
+// 软件渲染（SwiftShader）下 backdrop-filter 会让合成器积压、截图极慢：测试里关掉它，原因见 tests/e2e/lib/soft-gpu.cjs
+const { launchSoftGpu } = require('./lib/soft-gpu.cjs');
 const { execFileSync } = require('node:child_process');
 const { existsSync, mkdirSync, rmSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -119,7 +121,7 @@ async function exportOnce(page, label) {
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   execFileSync(process.execPath, [join(root, 'scripts/build-preview.cjs')], { env: { ...process.env, XH_SAMPLE: sample }, stdio: 'inherit' });
-  const browser = await chromium.launch(LAUNCH);
+  const browser = await launchSoftGpu(chromium, LAUNCH);
   try {
     console.log('\n[1] 原尺寸导出（2560×3414，屏幕精修档 1536×2048）');
     const { ctx, page, errors, size } = await openWithBig(browser);

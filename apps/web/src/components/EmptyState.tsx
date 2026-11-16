@@ -1,11 +1,13 @@
 // 空状态：整个看片台就是一个放照片的地方。
 import { pickFile, loadSample } from '../state';
+import { useCapability } from '../mretouch/capability';
 import { Btn } from './controls';
 import { Logo } from './Logo';
 
 const STEPS = ['拖入', '看一眼', '导出'];
 
 export function EmptyState() {
+  const cap = useCapability();
   return (
     <div className="empty">
       <div className="empty-ring" onClick={pickFile} role="button" tabIndex={0} aria-label="选择照片（可多选）" onKeyDown={(e) => e.key === 'Enter' && pickFile()}>
@@ -17,7 +19,8 @@ export function EmptyState() {
           <span key={i} className="mask"><span style={{ animationDelay: `${0.15 + i * 0.05}s` }}>{c}</span></span>
         ))}
       </h1>
-      <p className="empty-sub">一张或一批都行，松手就开始。光替你修，脸还是那张脸。</p>
+      <p className="empty-sub">一张或一批都行，松手就开始。光影、肤质、色彩，一次到位。</p>
+      {cap.local === 'failed' && <p className="empty-gpu" role="note">这台电脑不支持图形加速，放进来的照片将用模型修图。</p>}
       <div className="empty-actions">
         <Btn variant="primary" onClick={pickFile}>选择照片</Btn>
         <Btn onClick={loadSample}>用示例看看</Btn>

@@ -7,7 +7,9 @@ export { analyzePreview, analyzeFull, analysisBytes, analysisTransfer, computeSt
 export type { Analysis, AnalysisCore, AnalysisTimings, AnalysisStats, Tier, Checkpoint } from './analyze';
 export { getDevice, deviceProfile, warmGpu, downgradePlan, onGpuEvent, gpuDiagnostics, deviceGeneration, PREVIEW_LONG_EDGE, TIER_FULL_EDGE, TIER_GLOW_DOWN, TIER_SCORE, PLAN_FORMATS, PLAN_NAMES } from './device';
 export type { DeviceProfile, TierName, GfxPlan, PlanAttempt, GpuCaps, GpuEvent } from './device';
-export { EngineError, GpuError, GpuLostError, classifyError } from './errors';
+export { EngineError, EngineAborted, GpuError, GpuLostError, classifyError } from './errors';
+export { FENCE_TIMEOUT_MS, FENCE_FLUSH_GRACE_MS, FENCE_POLL_MS, FENCE_DEAD_TIMEOUT_MS } from './gpu';
+export type { WaitOptions, WaitNote } from './gpu';
 export type { EngineErrorKind } from './errors';
 export { floatToHalf, halfToFloat, packHalfTexture, unpackHalfTexture } from './codec';
 export { LOOK_TABLE, gradeUniforms } from './grade';

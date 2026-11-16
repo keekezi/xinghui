@@ -3,6 +3,8 @@
 // 用法：NODE_PATH=/opt/npm-tools/node_modules npm run test:batch
 // 需要测试样片 tmp/样片.jpg（不进版本库；没有时跳过）。四张变体（缩小、翻转、裁切、调亮）只在浏览器内存里生成，
 // 不写盘；截图和导出的文件写到 tmp/e2e/（批量开头的文件名）。任何断言失败退出码为 1。
+// 软件渲染（SwiftShader）下 backdrop-filter 会让合成器积压、截图极慢：测试里关掉它，原因见 tests/e2e/lib/soft-gpu.cjs
+const { launchSoftGpu } = require('./lib/soft-gpu.cjs');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { existsSync, mkdirSync, readFileSync, rmSync } = require('node:fs');
@@ -138,7 +140,7 @@ const waitName = (page, name) => page.waitForFunction((n) => document.querySelec
   console.log('构建本地预览（含示例照片）…');
   execFileSync(process.execPath, [join(root, 'scripts/build-preview.cjs')], { env: { ...process.env, XH_SAMPLE: sample }, stdio: 'inherit' });
 
-  const browser = await chromium.launch(LAUNCH);
+  const browser = await launchSoftGpu(chromium, LAUNCH);
   const errors = [];
   try {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, acceptDownloads: true });
@@ -294,12 +296,28 @@ const waitName = (page, name) => page.waitForFunction((n) => document.querySelec
     await page.waitForSelector('.export');
     await page.getByRole('radio', { name: '全部 3 张' }).click();
     const n1 = downloads.length;
+    // 第 1 个文件一触发下载，就在页面里同步点「取消」。原来是 Node 端每 100 ms 查一次下载再用 locator.click() 点，
+    // 软件渲染下这一下点击要等一两秒；有缓存的小图第 2 张不到 1 秒就导完，取消晚到一步，测的就成了运气。
+    await page.evaluate(() => {
+      const click = HTMLAnchorElement.prototype.click;
+      window.__cancelAt = 0;
+      HTMLAnchorElement.prototype.click = function (...a) {
+        const r = click.apply(this, a);
+        if (this.download && !window.__cancelAt) {
+          HTMLAnchorElement.prototype.click = click;
+          const b = document.querySelector('.export-cancel');
+          window.__cancelAt = performance.now();
+          if (b) b.click();
+        }
+        return r;
+      };
+    });
     await page.locator('.export-go').click();
-    const t1 = Date.now();
-    while (downloads.length === n1 && Date.now() - t1 < 120000) await page.waitForTimeout(100);
-    await page.locator('.export-cancel').click();
+    await page.waitForFunction(() => window.__cancelAt > 0, null, { timeout: 120000, polling: 50 });
+    const cancelToast = await (await page.waitForFunction(() => document.querySelector('.toast')?.textContent, null, { timeout: 60000, polling: 20 })).jsonValue();
+    const cancelMs = await page.evaluate(() => performance.now() - window.__cancelAt);
     const atCancel = downloads.length - n1;
-    const cancelToast = await (await page.waitForFunction(() => document.querySelector('.toast')?.textContent, null, { timeout: 60000 })).jsonValue();
+    check(cancelMs < 1500, '点取消后很快结束并给出提示', `${Math.round(cancelMs)} ms`);
     await page.waitForTimeout(8000);
     const after = downloads.length - n1;
     check(atCancel === 1 && after === 1, '取消后不再有新下载', `取消时已下载 ${atCancel} 个，8 秒后共 ${after} 个`);

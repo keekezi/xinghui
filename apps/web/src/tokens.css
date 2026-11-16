@@ -16,6 +16,17 @@
   --accent-soft: rgba(242, 199, 140, 0.14);
   --accent-ink: #1a140b;
   --danger: #e0624b;
+  /* 第二强调色（影楼版是橙色；暗房版只有一个强调色，两者相同）、成功色 */
+  --accent-2: #f2c78c;
+  --ok: #7fc8a0;
+  /* 浮层：面板底色、遮罩、阴影。主题不同取值不同，组件一律引用变量 */
+  --panel: rgba(30, 30, 30, 0.96);
+  --scrim: rgba(8, 8, 8, 0.55);
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.2);
+  --shadow-pop: 0 40px 100px rgba(0, 0, 0, 0.6);
+  --hover-line: rgba(255, 255, 255, 0.28);
+  --accent-glow: rgba(242, 199, 140, 0.28);
+  --thumb: #fff;
 
   --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --font-serif: "Songti SC", "Hiragino Mincho ProN", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
@@ -56,7 +67,7 @@ body {
   -webkit-font-smoothing: antialiased; overflow: hidden; user-select: none;
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .num { font-variant-numeric: tabular-nums; }
 .caption { font-size: var(--fs-caption); letter-spacing: 0.08em; color: var(--text-3); text-transform: uppercase; }
 kbd {

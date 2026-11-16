@@ -10,11 +10,13 @@
 //   5. 修图单的数字与 window.__xh.report 一致
 //   6. 导出 JPEG（原尺寸）和 PNG（小一档），拦截下载，检查文件头、像素尺寸与面板一致、只带方向与 sRGB 的元数据
 //   7. 分屏对比、放大；显影中途换成一张带 EXIF 方向的照片（检查不串台、方向正确）；再换回示例
-//   8. 模拟不支持 WebGL2：退回示意效果并提示原因
+//   8. 模拟不支持 WebGL2：真实照片显示原片和引导卡、自动进模型修图，没有「示意」字样
 //   9. 默认构建设计稿：内置示例照片（apps/web/public/samples/sample.jpg）走真引擎；XH_SAMPLE=none 构建时手绘示例流程照常
 //
 // 真引擎流程用 ?tier=high 打开（精修档长边 2048，样片按原尺寸 1280×1707 出精修档），这样尺寸断言与设备分档无关；
 // 自动分档、?tier=low 的流程见 tests/perf/run-perf.cjs。
+// 软件渲染（SwiftShader）下 backdrop-filter 会让合成器积压、截图极慢：测试里关掉它，原因见 tests/e2e/lib/soft-gpu.cjs
+const { launchSoftGpu } = require('./lib/soft-gpu.cjs');
 const { execFileSync } = require('node:child_process');
 const { existsSync, mkdirSync, readFileSync, rmSync } = require('node:fs');
 const { join } = require('node:path');
@@ -166,7 +168,7 @@ async function waitAfterChange(page, prev) {
   const localHtmlText = readFileSync(localHtml, 'utf8');
   check(localHtmlText.includes('window.__XH_SAMPLE__="data:image/jpeg;base64,'), '本地预览注入了示例照片');
 
-  const browser = await chromium.launch(LAUNCH);
+  const browser = await launchSoftGpu(chromium, LAUNCH);
   const errors = [];
   try {
     // ================= 真引擎流程 =================
@@ -420,7 +422,7 @@ async function waitAfterChange(page, prev) {
     await page.screenshot({ path: shot('11b-窄屏.png') });
     await ctx.close();
 
-    // ================= 不支持 WebGL2 时退回示意效果 =================
+    // ================= 不支持 WebGL2：真实照片显示原片 + 引导卡，自动进模型修图（docs/计划/模型修图方案.md 1.3） =================
     console.log('\n[9] 模拟不支持 WebGL2');
     const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const p2 = await ctx2.newPage();
@@ -434,17 +436,27 @@ async function waitAfterChange(page, prev) {
     await open(p2, localHtml);
     await skipIntro(p2);
     await p2.getByRole('button', { name: '用示例看看' }).click();
-    await p2.waitForSelector('.toast', { timeout: 60000 });
-    const fbToast = await p2.locator('.toast').innerText();
+    // 设备级原因（没有图形加速）只由引导卡和修图方式开关讲，不再另弹一条内容相同的提示条（模拟用户验收 P2-2）
     await p2.waitForSelector('.app.is-ready', { timeout: 60000 });
+    const fbToast = await p2.locator('.toast').innerText().catch(() => '');
+    await p2.waitForSelector('.mr-guide', { timeout: 30000 });
     await p2.waitForTimeout(400);
-    const fb = await p2.evaluate(() => ({ note: document.querySelector('.demo-note')?.textContent, canvas: !!document.querySelector('canvas[data-layer]') }));
-    fb.toast = fbToast;
-    check(fb.note === '这台设备不支持图形加速，显示的是示意效果' && fb.toast === fb.note && !fb.canvas, '退回示意效果，角标和提示条说明原因', JSON.stringify(fb));
-    await p2.screenshot({ path: shot('12-不支持WebGL2-示意效果.png') });
-    await p2.getByRole('button', { name: '修图单' }).click();
+    const fb = await p2.evaluate(() => ({
+      body: document.body.innerText, guide: document.querySelector('.mr-guide')?.textContent ?? '', codeTip: document.querySelector('.mr-guide-why span[title]')?.getAttribute('title') ?? '', canvas: !!document.querySelector('canvas[data-layer]'),
+      model: document.querySelector('.app')?.classList.contains('mode-model'), demoNote: !!document.querySelector('.demo-note'),
+    }));
+    check(!fb.body.includes('示意') && !fbToast.includes('示意'), '示例照片走真引擎、引擎不可用：页面和提示条都没有「示意」字样', fbToast);
+    check(fb.guide.includes('这台电脑跑不了本机修图') && !fb.guide.includes('gpu-no-webgl2') && fb.codeTip.includes('gpu-no-webgl2') && !fb.canvas && !fb.demoNote, '看片台出引导卡：正文写人话，原因码在悬停提示里；没有引擎画布和示意角标', `${fb.guide.replace(/\s+/g, ' ').slice(0, 80)} ｜ 悬停：${fb.codeTip}`);
+    check(!fbToast.includes('不支持图形加速'), '没有再弹一条与引导卡重复的提示条', fbToast);
+    check(fb.model, '自动切到模型修图');
+    await p2.screenshot({ path: shot('12-不支持WebGL2-引导卡.png') });
+    // 修图单（命令面板打开）：如实说本机修图没有运行，不拿示例数字冒充
+    await p2.keyboard.press('Control+k');
+    await p2.locator('.palette input').fill('修图单');
+    await p2.keyboard.press('Enter');
+    await p2.waitForSelector('.sheet', { timeout: 5000 });
     const fbSheet = await p2.locator('.sheet').innerText();
-    check(fbSheet.includes('没有实际修图') && !fbSheet.includes('去掉 7 处痘印'), '退回时修图单不拿示例数字冒充');
+    check(fbSheet.includes('本机修图没有运行') && fbSheet.includes('模型修图') && !fbSheet.includes('示意') && !fbSheet.includes('去掉 7 处痘印'), '修图单写清「本机修图没有运行，可以用模型修图」，不拿示例数字冒充', fbSheet.replace(/\s+/g, ' ').slice(0, 80));
     await ctx2.close();
   } finally {
     await browser.close().catch(() => {});
@@ -458,7 +470,7 @@ async function waitAfterChange(page, prev) {
   check(readFileSync(fragmentHtml, 'utf8').includes('window.__XH_SAMPLE__="data:image/jpeg;base64,'), 'fragment.html 同样带示例照片');
   buildPreview('none');
   check(readFileSync(noSampleHtml, 'utf8').includes('window.__XH_SAMPLE__=null;'), 'XH_SAMPLE=none 时不带示例照片（注入 null）');
-  const browser2 = await chromium.launch(LAUNCH);
+  const browser2 = await launchSoftGpu(chromium, LAUNCH);
   try {
     const page = await browser2.newPage({ viewport: { width: 1440, height: 900 } });
     watchErrors(page, errors);

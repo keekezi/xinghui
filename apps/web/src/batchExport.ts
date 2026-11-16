@@ -6,7 +6,7 @@
 // 浏览器对连续多次下载可能拦截：每张之间至少隔 350 ms。失败的张跳过，结束时如实报告。
 import * as analyzer from './analyzer';
 import { PRIO } from './analyzer';
-import { device, deviceError, exportPhoto, openSession, releaseSession, renderThumb, toParams } from './engine';
+import { device, deviceError, exportPhoto, openSession, releaseSession, renderThumb, toParams, untilCancelled } from './engine';
 import { getFile, patchItem, recipeForExport, resumeAfterExport, store, suspendForExport, wait } from './state';
 
 /** 每两次下载之间的间隔（毫秒）。低于 300 时部分浏览器会把后面的下载当成骚扰拦掉 */
@@ -75,11 +75,13 @@ export async function exportAll(opts: BatchOptions, onProgress: (index: number, 
         const prof = device();
         if (!prof) throw deviceError();
         analyzer.configure(prof.previewEdge, prof.fullEdge);
-        const a = await analyzer.want(p.id, file, 'full', PRIO.export);
+        // 等 Worker 分析时每 100 ms 查一次取消（取消了就不等了，抛出后由下面按「已取消」处理）
+        const a = await untilCancelled(analyzer.want(p.id, file, 'full', PRIO.export), cancelled);
         if (cancelled()) throw new Cancelled();
         const session = openSession(a, p.id);
-        await session.measureAsync();
         try {
+          // 等 GPU 读回的每一轮都查取消；放在 try 里，出错或取消时会话也照常释放
+          await session.measureAsync({ cancelled });
           // 从没打开过的照片也按它自己的规则配方导出（不是固定的默认值）
           const params = toParams(recipeForExport(p.id, session) ?? p.recipe);
           const r = await exportPhoto({ key: p.id, file, params, maxEdge: opts.maxEdge, type: opts.type, quality: opts.quality, session, onProgress: onFrac, cancelled });

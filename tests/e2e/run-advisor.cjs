@@ -58,6 +58,10 @@ const upstream = http.createServer((req, res) => {
     const body = Buffer.concat(chunks).toString();
     fake.calls.push({ path: req.url, body });
     if (fake.mode === 'hang') return; // 不回应，等服务端超时
+    if (fake.mode === '404') { // 视觉模型在这个密钥下不存在（2026-11-15 验收时真实上游的样子）
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: { message: 'Model "MiniMax-M3.1-flash" is not available for this group' } }));
+    }
     const send = () => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       if (fake.mode === 'garbage') return res.end(JSON.stringify({ choices: [{ message: { content: '照片很好看！我觉得稍微亮一点就行。' } }] }));
@@ -71,7 +75,7 @@ const adviceCalls = () => fake.calls.filter((c) => c.path === '/v1/chat/completi
 
 function startServer(env) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [SERVER], { env: { PATH: process.env.PATH, PORT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [SERVER], { env: { PATH: process.env.PATH, PORT: '0', XH_ACCOUNTS: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     const st = { child, out: '', port: 0 };
     child.stdout.on('data', (d) => {
       st.out += d;
@@ -268,8 +272,9 @@ function watch(page, errors, apiRequests) {
       await page.waitForFunction(() => true);
       await page.waitForTimeout(300);
       await page.keyboard.press('Control+k');
-      await page.locator('.palette input').fill('AI');
-      const item = await page.locator('.palette li').first().innerText();
+      // 按完整命令名找（「AI」两个字也会搜到别的命令）
+      await page.locator('.palette input').fill('AI 微调');
+      const item = await page.locator('.palette li', { hasText: 'AI 微调' }).first().innerText();
       check(item.includes('AI 微调：开') && item.includes('会把一张缩小的预览图发给服务端，用来判断怎么调'), '命令面板里有「AI 微调：开」，描述写清会发预览图', item.replace(/\n/g, ' | '));
       await page.screenshot({ path: shot('AI-04-命令面板.png') });
       await page.keyboard.press('Enter');
@@ -281,8 +286,8 @@ function watch(page, errors, apiRequests) {
       await page.waitForTimeout(1500);
       check(adviceCalls() === 0 && !(await page.$('.ai-mark')), '刷新后仍是关，打开照片不发建议请求', adviceCalls());
       await page.keyboard.press('Control+k');
-      await page.locator('.palette input').fill('AI');
-      const off = await page.locator('.palette li').first().innerText();
+      await page.locator('.palette input').fill('AI 微调');
+      const off = await page.locator('.palette li', { hasText: 'AI 微调' }).first().innerText();
       check(off.includes('AI 微调：关'), '命令面板显示「AI 微调：关」', off.split('\n')[0]);
       await page.keyboard.press('Enter');   // 重新打开：对当前张补发一次
       await page.waitForSelector('.ai-mark', { timeout: 15000 }).catch(() => null);
@@ -336,6 +341,45 @@ function watch(page, errors, apiRequests) {
       await page.close();
     }
 
+    // ================= [5b] 视觉模型不存在（上游 404）：这次打开期间只试一次 =================
+    console.log('\n[5b] 上游 404（视觉模型对这个密钥不可用）：第一次之后本次会话不再请求');
+    fake.mode = '404'; fake.delay = 0; fake.calls.length = 0;
+    {
+      const { page, api } = await newPage();
+      const before = errors.length;
+      await page.goto(origin + '/');
+      await skipIntro(page);
+      const names = await page.evaluate(async () => {
+        const bm = await createImageBitmap(await (await fetch('/samples/sample.jpg')).blob());
+        const files = [];
+        for (let i = 0; i < 3; i++) {
+          const c = document.createElement('canvas'); c.width = 480; c.height = 640;
+          const x = c.getContext('2d');
+          x.filter = `brightness(${1 + i * 0.08})`;
+          x.drawImage(bm, 0, 0, 480, 640);
+          files.push(new File([await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9))], `四零四-${i + 1}.jpg`, { type: 'image/jpeg' }));
+        }
+        const dt = new DataTransfer();
+        files.forEach((f) => dt.items.add(f));
+        document.querySelector('.stage').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+        return files.map((f) => f.name);
+      });
+      await waitReady(page, names[0]);
+      await page.waitForTimeout(2000);
+      check(api.filter((r) => r.url.endsWith('/api/advice')).length === 1 && adviceCalls() === 1, '第 1 张：请求了一次，上游回 404', `${adviceCalls()} 次`);
+      for (const i of [1, 2]) {
+        await page.locator('.strip-cell').nth(i).click();
+        await waitReady(page, names[i]);
+        await page.waitForTimeout(1500);
+      }
+      const n = api.filter((r) => r.url.endsWith('/api/advice')).length;
+      const toast = await page.$('.toast');
+      check(n === 1 && adviceCalls() === 1 && !(await page.$('.ai-mark')) && errors.length === before, '切到第 2、3 张：不再发 advice 请求，界面没有标记、没有报错', `advice 请求 ${n} 次，上游 ${adviceCalls()} 次`);
+      check(!toast || !/(微调|建议|404)/.test(await toast.innerText()), '没有因为 404 弹提示条');
+      await page.close();
+      fake.mode = 'ok';
+    }
+
     // ================= [6] 服务端没配密钥 =================
     console.log('\n[6] 服务端没配密钥');
     {
@@ -347,8 +391,9 @@ function watch(page, errors, apiRequests) {
       await openSample(page);
       await page.waitForTimeout(1500);
       await page.keyboard.press('Control+k');
-      await page.locator('.palette input').fill('AI');
-      const none = await page.locator('.palette li').first().innerText();
+      await page.locator('.palette input').fill('AI 微调');
+      // 看整张列表：「AI」两个字也会搜到别的命令，按完整命令名判断有没有这一项
+      const none = await page.locator('.palette ul').innerText();
       check(!api.some((r) => r.url.endsWith('/api/advice')) && !(await page.$('.ai-mark')) && !none.includes('AI 微调'), 'keyConfigured=false：不发 advice 请求、没有标记、命令面板里没有这一项', none.split('\n')[0]);
       await page.close();
       nokey.child.kill('SIGTERM');
@@ -364,8 +409,9 @@ function watch(page, errors, apiRequests) {
       await openSample(page);
       await page.waitForTimeout(1500);
       await page.keyboard.press('Control+k');
-      await page.locator('.palette input').fill('AI');
-      const none = await page.locator('.palette li').first().innerText();
+      await page.locator('.palette input').fill('AI 微调');
+      // 看整张列表：「AI」两个字也会搜到别的命令，按完整命令名判断有没有这一项
+      const none = await page.locator('.palette ul').innerText();
       check(api.length === 0 && !(await page.$('.ai-mark')) && !none.includes('AI 微调') && errors.length === before,
         'file://：不发任何 /api 请求，功能静默关闭，console 无报错', { api: api.length, first: none.split('\n')[0] });
       await page.close();

@@ -21,8 +21,8 @@ server {
 
     add_header Strict-Transport-Security "max-age=31536000" always;
 
-    # 预览图约 50–200 KB；服务端自己的上限是 12 MB（XH_BODY_LIMIT_MB），这里保持一致
-    client_max_body_size 12m;
+    # 预览图约 50–200 KB，带照片的 AI 生图会传长边 2048 的照片；服务端自己的上限是 16 MB（XH_BODY_LIMIT_MB），这里保持一致
+    client_max_body_size 16m;
 
     # 公共的转发设置
     proxy_http_version 1.1;
@@ -40,10 +40,11 @@ server {
         proxy_send_timeout 120s;
     }
 
-    # 生图接口：服务端等上游最多 180 秒（XH_IMAGE_TIMEOUT_MS），代理的读超时要比它长
-    location ~ ^/api/(look|patch)$ {
+    # 生图接口：服务端等上游最多 300 秒（XH_IMAGE_TIMEOUT_MS，也可以在网页的设置里改），代理的读超时要比它长。
+    # 在网页里把生图超时调大了的话，这里同步调大。
+    location ~ ^/api/(generate|retouch|look|patch)$ {
         proxy_pass http://127.0.0.1:8787;
-        proxy_read_timeout 200s;
+        proxy_read_timeout 320s;
         proxy_send_timeout 120s;
     }
 }

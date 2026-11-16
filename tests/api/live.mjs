@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const out = 'tmp/本机';
 mkdirSync(out, { recursive: true });
 const port = 8791;
-const srv = spawn(process.execPath, ['apps/api/server.mjs'], { env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn(process.execPath, ['apps/api/server.mjs'], { env: { ...process.env, PORT: String(port), XH_ACCOUNTS: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
 srv.stdout.on('data', (d) => (log += d));
 srv.stderr.on('data', (d) => (log += d));

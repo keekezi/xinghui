@@ -33,12 +33,12 @@ export function Intro() {
   return (
     <div className={`intro ${leaving ? 'is-leaving' : ''}`} onPointerDown={() => setLeaving(true)}>
       <Logo key={run} size={220} mode="hero" />
-      <div className="intro-word" aria-label="星绘">
+      <div className="intro-word" aria-label="星绘-image">
         {['星', '绘'].map((c, i) => (
           <span key={c} className="mask"><span style={{ animationDelay: `${1.1 + i * 0.12}s` }}>{c}</span></span>
         ))}
       </div>
-      <p className="intro-tag"><span className="mask"><span style={{ animationDelay: '1.5s' }}>修光不修脸</span></span></p>
+      <p className="intro-tag"><span className="mask"><span style={{ animationDelay: '1.5s' }}>极致美学</span></span></p>
     </div>
   );
 }

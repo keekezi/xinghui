@@ -8,6 +8,7 @@ import {
   createSessionFromAnalysis,
   deviceProfile,
   downgradePlan,
+  EngineAborted,
   EngineError,
   GpuError,
   GpuLostError,
@@ -24,6 +25,7 @@ import {
   type RenderParams,
   type Report,
   type SessionTimings,
+  type WaitOptions,
 } from '@xinghui/engine';
 import type { LookId } from '@xinghui/recipe';
 import * as analyzer from './analyzer';
@@ -69,10 +71,11 @@ export function openSession(a0: Analysis, key?: number): FullSession {
 /**
  * 出片后验证会话（GL 报错、两小块试画；不阻塞主线程）。
  * @returns true 没问题；false 已降一级显卡方案，调用方应重建会话。降到底仍不行抛 EngineError('gpu')；上下文丢失抛 GpuLostError。
+ * wait：等 GPU 的取消检查（换了照片就不必等了，取消时抛 EngineAborted，调用方按「已过期」处理）。
  */
-export async function verifySession(session: FullSession): Promise<boolean> {
+export async function verifySession(session: FullSession, wait?: WaitOptions): Promise<boolean> {
   try {
-    await session.verify();
+    await session.verify(wait);
     return true;
   } catch (e) {
     if (e instanceof GpuLostError || !(e instanceof GpuError)) throw e;
@@ -185,14 +188,17 @@ export function toParams(s: { look: LookId; strength: number; adjust: Adjust }, 
   };
 }
 
-/** 各类失败给人看的话（按错误的类别，不按报错文字猜） */
+/**
+ * 各类失败给人看的话（按错误的类别，不按报错文字猜）。
+ * 本机引擎用不了时，真实照片不再显示示意效果：看片台放原片，修图交给「模型修图」（mretouch/），所以这里只说原因和去处。
+ */
 export const FALLBACK_TEXT = {
-  gpu: '这台设备不支持图形加速，显示的是示意效果',
-  gpuLost: '显卡连接中断，没能恢复，显示的是示意效果',
-  browser: '浏览器版本太旧，请更新后再试，现在显示的是示意效果',
+  gpu: '这台设备不支持图形加速，本机修图用不了，可以用模型修图',
+  gpuLost: '显卡连接中断，没能恢复，本机修图暂时用不了，可以用模型修图',
+  browser: '浏览器版本太旧，本机修图用不了；请更新浏览器，或先用模型修图',
   decode: '这张照片打不开，换一张试试',
-  memory: '照片太大，这台电脑的内存不够，显示的是示意效果',
-  process: '修图引擎没能处理这张照片，显示的是示意效果',
+  memory: '照片太大，这台电脑的内存不够本机修图，可以用模型修图',
+  process: '本机修图引擎没能处理这张照片，可以用模型修图',
 } as const;
 
 /** 失败原因 → 给人看的话 */
@@ -300,17 +306,54 @@ export interface ExportResult { blob: Blob; width: number; height: number; srcWi
 
 export class ExportCancelled extends Error {}
 
+/** 取消检查的间隔（毫秒）：等 Worker 分析、等编码这类不在 GPU 等待循环里的地方，按这个间隔查取消标记 */
+const CANCEL_POLL_MS = 100;
+
+/**
+ * 等一个 Promise，同时每 CANCEL_POLL_MS 查一次取消标记：取消了立刻抛 ExportCancelled，不再等它
+ * （在途的活照常做完，结果留在各自的缓存里，只是这次导出不要了）。
+ */
+export function untilCancelled<T>(p: Promise<T>, cancelled?: () => boolean): Promise<T> {
+  if (!cancelled) return p;
+  if (cancelled()) {
+    p.catch(() => {});
+    return Promise.reject(new ExportCancelled());
+  }
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setInterval(() => {
+      if (!cancelled()) return;
+      window.clearInterval(timer);
+      reject(new ExportCancelled());
+    }, CANCEL_POLL_MS);
+    p.then(
+      (v) => { window.clearInterval(timer); resolve(v); },
+      (e) => { window.clearInterval(timer); reject(e); },
+    );
+  });
+}
+
+/** 导出失败时给人看的话（按错误类别） */
+export function exportFailText(e: unknown): string {
+  const c = classifyError(e);
+  if (c.code === 'gpu-lost') return '显卡连接中断了，导出失败，稍等一下再试';
+  if (c.kind === 'gpu') return '这台电脑的显卡没响应，导出失败';
+  if (c.kind === 'memory') return '照片太大，这台电脑的内存不够，导出失败';
+  return '导出失败，再试一次';
+}
+
 /** 像素 → 编码好的文件（带只含方向与 sRGB 的元数据）。outW/outH 小于像素尺寸时先高质量缩小。 */
 async function encodePixels(px: { data: Uint8ClampedArray; width: number; height: number }, outW: number, outH: number, type: ExportRequest['type'], quality: number): Promise<Blob> {
   let c = document.createElement('canvas');
   c.width = px.width; c.height = px.height;
-  const ctx = c.getContext('2d');
+  // willReadFrequently：这张画布只是「放像素 → 编码」，放在内存里就行。不加时浏览器可能把它放到显卡上，
+  // toBlob 要同步从 GPU 进程读回整张图：软件渲染（SwiftShader）上 2560×3414 实测卡住主线程 83–114 秒。
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new EngineError('memory', 'export-canvas', `取不到 ${px.width}×${px.height} 的画布（内存不够）`);
   ctx.putImageData(new ImageData(new Uint8ClampedArray(px.data.buffer as ArrayBuffer, px.data.byteOffset, px.data.length), px.width, px.height), 0, 0);
   if (outW !== px.width || outH !== px.height) {
     const small = document.createElement('canvas');
     small.width = outW; small.height = outH;
-    const sc = small.getContext('2d');
+    const sc = small.getContext('2d', { willReadFrequently: true });
     if (!sc) throw new EngineError('memory', 'export-canvas', '取不到画布（内存不够）');
     sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = 'high';
     sc.drawImage(c, 0, 0, outW, outH);
@@ -487,10 +530,11 @@ export async function patchSource(engineId: number, region: PatchRegion): Promis
   // 原片字节放进画布再裁（会话的原片是贴过补丁的那一份）
   const full = document.createElement('canvas');
   full.width = a.width; full.height = a.height;
-  full.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(a.orig.buffer as ArrayBuffer, a.orig.byteOffset, a.orig.length), a.width, a.height), 0, 0);
+  // 两张画布都只在内存里用（放像素 → 裁 → 编码），不放到显卡上：免得编码时从 GPU 进程同步读回（见 encodePixels 的说明）
+  full.getContext('2d', { willReadFrequently: true })!.putImageData(new ImageData(new Uint8ClampedArray(a.orig.buffer as ArrayBuffer, a.orig.byteOffset, a.orig.length), a.width, a.height), 0, 0);
   const c = document.createElement('canvas');
   c.width = ow; c.height = oh;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(full, rs.x, rs.y, rs.w, rs.h, 0, 0, ow, oh);
   full.width = full.height = 0;
@@ -583,16 +627,20 @@ function rebuild(session: FullSession, key: number, base: Analysis) {
 /**
  * 导出一张。长边不超过精修档时用精修档的分析结果（与屏幕上同一套纹理）；更大时让 Worker 在导出分辨率上重新分析，
  * 临时建一套纹理分块合成。显存 / 内存不够时自动缩到 0.75 倍重试（最多 3 次），结果里如实写实际尺寸。
+ * 取消（req.cancelled）在 1 秒内生效：等 GPU 时每 8 ms 查一次，等 Worker 分析、等编码时每 100 ms 查一次，抛 ExportCancelled。
  */
 export async function exportPhoto(req: ExportRequest): Promise<ExportResult> {
   const { key, file } = req;
   const check = () => { if (req.cancelled?.()) throw new ExportCancelled(); };
+  // 等 GPU 的每一轮（8 ms）都查取消；等 Worker 分析、等编码时每 100 ms 查一次
+  const wait: WaitOptions = { cancelled: () => !!req.cancelled?.() };
+  const race = <T>(p: Promise<T>) => untilCancelled(p, req.cancelled);
   const prog = (f: number) => req.onProgress?.(Math.min(1, Math.max(0, f)));
   prog(0);
   const prof = device();
   if (!prof) throw deviceError();
   analyzer.configure(prof.previewEdge, prof.fullEdge);
-  if (!analyzer.sourceSize(key)) await analyzer.want(key, file, 'preview', PRIO.export);
+  if (!analyzer.sourceSize(key)) await race(analyzer.want(key, file, 'preview', PRIO.export));
   check();
   const src = analyzer.sourceSize(key)!;
   const notes: string[] = [];
@@ -609,28 +657,31 @@ export async function exportPhoto(req: ExportRequest): Promise<ExportResult> {
       if (long <= fullLong) {
         // 精修档够大：用精修档（当前会话正好是它就直接用会话的纹理）
         const s = req.session && req.session.tier === 'full' && !req.session.lost ? req.session : null;
-        if (s && Math.max(s.width, s.height) === fullLong) px = await s.renderPixels(req.params, (f) => prog(0.1 + 0.75 * f));
+        if (s && Math.max(s.width, s.height) === fullLong) px = await s.renderPixels(req.params, (f) => prog(0.1 + 0.75 * f), wait);
         else {
-          const a = await analyzer.want(key, file, 'full', PRIO.export);
+          const a = await race(analyzer.want(key, file, 'full', PRIO.export));
           check();
           const p = exportHooks.patch(key, a);
           notes.push(...p.notes);
-          px = await renderAnalysisPixels(p.analysis, req.params, (st, f) => prog(st === 'gpu' ? 0.3 + 0.2 * f : 0.5 + 0.35 * f));
+          px = await renderAnalysisPixels(p.analysis, req.params, (st, f) => prog(st === 'gpu' ? 0.3 + 0.2 * f : 0.5 + 0.35 * f), wait);
         }
       } else {
         // 原尺寸：Worker 在导出分辨率上分析（预览档的核心结果复用），临时纹理分块合成
-        const a = await analyzer.want(key, file, 'export', PRIO.export, undefined, long);
+        const a = await race(analyzer.want(key, file, 'export', PRIO.export, undefined, long));
         check();
         prog(0.35);
         const p = exportHooks.patch(key, a);
         notes.push(...p.notes);
-        px = await renderAnalysisPixels(p.analysis, req.params, (st, f) => prog(st === 'gpu' ? 0.35 + 0.15 * f : 0.5 + 0.35 * f));
+        px = await renderAnalysisPixels(p.analysis, req.params, (st, f) => prog(st === 'gpu' ? 0.35 + 0.15 * f : 0.5 + 0.35 * f), wait);
       }
       check();
-      const blob = await encodePixels(px, outW, outH, req.type, req.quality);
+      const blob = await race(encodePixels(px, outW, outH, req.type, req.quality));
+      check();
       prog(1);
       return { blob, width: outW, height: outH, srcWidth: src.width, srcHeight: src.height, limited, notes };
     } catch (e) {
+      // 等 GPU 时被取消（引擎抛 EngineAborted）：与其它取消一样报 ExportCancelled
+      if (e instanceof EngineAborted || req.cancelled?.()) throw new ExportCancelled();
       if (e instanceof ExportCancelled || e instanceof GpuLostError) throw e;
       const tooBig = e instanceof RangeError || (e instanceof EngineError && (e.kind === 'memory' || e.kind === 'gpu'));
       if (!tooBig || attempt >= 3 || long <= 512) throw e;

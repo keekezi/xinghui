@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 星绘-image 标志 · 由 scripts/build-brand-svg.mjs 从网站组件生成，不要手改 -->
+<svg xmlns="http://www.w3.org/2000/svg" class="xs xs-mark " width="64" height="64" viewBox="0 0 240 240" role="img" aria-label="星绘-image"><title>星绘-image · 像素星框小号</title><style><![CDATA[
+/* 星绘-image B 版「像素星框」（影楼外观）。
+   入场约 1.9 s 一次；之后高光斜扫 5.6 s、像素两组交替明灭 3.2 s、取景框对焦 6.8 s、小星闪 3.6 s、把手轻跳 4.4 s。
+   循环只动 transform 与 opacity；大号 6 个循环、小号 1 个（高光）、网站图标静止。
+   曲线：#010 Overshoot cubic-bezier(.34,1.56,.64,1)；#005 Mask reveal cubic-bezier(.22,1,.36,1)；
+   Motion Prompt（MIT © 2026 Shohei Ohtaki）。 */
+.xs { display: block; overflow: visible; }
+.xs * { transform-box: view-box; transform-origin: 120px 120px; }
+/* 带 transform 属性的元素（静态摆位）按属性里写的中心转，不吃上面的 transform-origin */
+.xs [transform] { transform-origin: 0 0; }
+.xs .xs-spark, .xs .xs-spark-in { transform-box: fill-box; transform-origin: center; }
+
+.xs-rim { fill: none; stroke: #ffffff; stroke-opacity: 0.22; stroke-width: 1.5; }
+.xs-outline { fill: none; stroke: #ffffff; stroke-opacity: 0.45; stroke-width: 1.4; stroke-dasharray: 3 5; stroke-linecap: round; }
+
+/* —— 循环 —— */
+.xs-sheen { opacity: 0; animation: xs-sheen 5.6s 1.5s cubic-bezier(0.65, 0, 0.35, 1) infinite both; }
+.xs-px-a { animation: xs-flicker 3.2s 2s ease-in-out infinite; }
+.xs-px-b { animation: xs-flicker 3.2s 3.6s ease-in-out infinite; }
+.xs-focus { animation: xs-focus 6.8s 2.2s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.xs-spark { animation: xs-spark 3.6s 2s ease-in-out infinite; }
+.xs-knob { animation: xs-knob 4.4s 2.4s ease-in-out infinite; }
+
+/* —— 入场：方块弹出 → 取景框从四角收拢 → 像素飞来拼成左半 → 右半从中线展开 → 滑杆落下、把手弹出 → 小星一闪 —— */
+.xs-glow-in { animation: xs-fade 0.8s 0.1s both; }
+.xs-tile-in { animation: xs-tile 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.xs-frame-in { animation: xs-snap 0.55s 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.xs-outline { animation: xs-fade 0.5s 0.5s both; }
+.xs-px { animation: xs-gather 0.6s var(--d) cubic-bezier(0.22, 1, 0.36, 1) both; }
+.xs-half-in { animation: xs-wipe 0.55s 1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.xs-bar-in { animation: xs-drop 0.45s 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.xs-knob-in { animation: xs-pop 0.45s 1.3s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.xs-spark-in { animation: xs-pop-spin 0.5s 1.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+@keyframes xs-fade { from { opacity: 0; } }
+@keyframes xs-tile { from { opacity: 0; transform: scale(0.5) rotate(-10deg); } }
+@keyframes xs-snap { from { opacity: 0; transform: scale(1.4); } 60% { opacity: 1; } }
+@keyframes xs-gather { from { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.4); } }
+@keyframes xs-wipe { from { opacity: 0.2; transform: scaleX(0); } }
+@keyframes xs-drop { from { opacity: 0; transform: scaleY(0); } }
+@keyframes xs-pop { from { opacity: 0; transform: scale(0); } }
+@keyframes xs-pop-spin { from { opacity: 0; transform: scale(0) rotate(-90deg); } }
+@keyframes xs-sheen { 0% { opacity: 0; transform: translateX(0); } 6%, 30% { opacity: 1; } 40%, 100% { opacity: 0; transform: translateX(300px); } }
+@keyframes xs-flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+@keyframes xs-focus { 0%, 100% { transform: scale(1); } 42%, 56% { transform: scale(0.93); } }
+@keyframes xs-spark { 0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); } 50% { opacity: 0.45; transform: scale(0.6) rotate(45deg); } }
+@keyframes xs-knob { 0%, 70%, 100% { transform: scale(1); } 78% { transform: scale(1.22); } 88% { transform: scale(0.96); } }
+]]></style><defs><linearGradient id="xsm-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b64e8"></stop><stop offset="0.4" stop-color="#6a56f0"></stop><stop offset="0.72" stop-color="#d04aa8"></stop><stop offset="1" stop-color="#ff5a2c"></stop></linearGradient><radialGradient id="xsm-gloss" cx="0.22" cy="0.12" r="0.75"><stop offset="0" stop-color="#ffffff" stop-opacity="0.38"></stop><stop offset="1" stop-color="#ffffff" stop-opacity="0"></stop></radialGradient><clipPath id="xsm-clip"><rect x="14" y="14" width="212" height="212" rx="56"></rect></clipPath><linearGradient id="xsm-sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0"></stop><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.34"></stop><stop offset="1" stop-color="#ffffff" stop-opacity="0"></stop></linearGradient></defs><g><rect x="14" y="14" width="212" height="212" rx="56" fill="url(#xsm-tile)"></rect><rect x="14" y="14" width="212" height="212" rx="56" fill="url(#xsm-gloss)"></rect><g clip-path="url(#xsm-clip)"><g transform="rotate(24 120 120)"><rect class="xs-sheen" x="-40" y="-60" width="60" height="360" fill="url(#xsm-sheen)"></rect></g></g><g><g class="xs-frame" fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M50 82V50H82"></path><path d="M190 82V50H158"></path><path d="M190 158V190H158"></path><path d="M50 158V190H82"></path></g></g><g><rect x="98.25" y="62.25" width="19.5" height="19.5" rx="4.29" fill="#ffffff" fill-opacity="0.82"></rect><rect x="98.25" y="86.25" width="19.5" height="19.5" rx="4.29" fill="#ffffff" fill-opacity="0.94"></rect><rect x="98.25" y="110.25" width="19.5" height="19.5" rx="4.29" fill="#ffffff" fill-opacity="0.98"></rect><rect x="98.25" y="134.25" width="19.5" height="19.5" rx="4.29" fill="#ffffff" fill-opacity="0.94"></rect><rect x="98.25" y="158.25" width="19.5" height="19.5" rx="4.29" fill="#ffffff" fill-opacity="0.88"></rect><rect x="74.25" y="86.25" width="19.5" height="19.5" rx="4.29" fill="#ffffff" fill-opacity="0.77"></rect><rect x="74.25" y="110.25" width="19.5" height="19.5" rx="4.29" fill="#ffffff" fill-opacity="0.94"></rect><rect x="74.25" y="134.25" width="19.5" height="19.5" rx="4.29" fill="#ffffff" fill-opacity="0.81"></rect><rect x="50.25" y="110.25" width="19.5" height="19.5" rx="4.29" fill="#ffffff" fill-opacity="0.73"></rect></g><g><path d="M120 56Q141 99 184 120Q141 141 120 184Z" fill="#ffffff"></path></g><g><g><circle cx="120" cy="120" r="12" fill="#ff5a2c" stroke="#ffffff" stroke-width="5"></circle></g></g></g></svg>
