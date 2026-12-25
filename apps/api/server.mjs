@@ -77,7 +77,7 @@ export const config = Object.freeze({
   resultMaxBytes: Math.round(num(env.XH_RESULT_MAX_MB, 160) * 1024 * 1024),
 });
 
-const VERSION = '0.6.0';
+const VERSION = '0.6.2';
 
 // 与 packages/recipe 保持一致（服务端不引 TS，只做形状过滤；最终的范围锁在浏览器里由 mergeAdvice/clampRecipe 做）
 const LOOK_IDS = ['toukou', 'genshoku', 'film', 'shitsukan'];

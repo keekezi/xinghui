@@ -22,9 +22,10 @@ const { execFileSync } = require('node:child_process');
 const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const playwright = require('playwright');
+const { loadSample, sampleDataUrl } = require('./lib/sample.cjs');
 
 const root = join(__dirname, '../..');
-const sample = join(root, 'apps/web/public/samples/sample.jpg');
+const sample = join(root, 'tests/fixtures/sample.jpg');
 const outDir = join(root, 'tmp/robust');
 const html = join(root, 'dist-preview/星绘本地预览.html');
 const ORIGIN = 'http://robust.local';
@@ -118,7 +119,7 @@ async function openPage(browser, query, inits = []) {
   await page.waitForSelector('.intro');
   await page.keyboard.press('Shift');
   await page.waitForSelector('.intro', { state: 'detached' });
-  await page.getByRole('button', { name: '用示例看看' }).click();
+  await loadSample(page);
   return { ctx, page, errors };
 }
 
@@ -158,8 +159,7 @@ function pixDiff(a, b) {
   if (!existsSync(sample)) { console.log('没有示例照片，跳过。'); process.exit(0); }
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
-  execFileSync(process.execPath, [join(root, 'scripts/build-preview.cjs')], { env: { ...process.env, XH_SAMPLE: sample }, stdio: 'inherit' });
-  check(readFileSync(html, 'utf8').includes('window.__XH_SAMPLE__="data:image/jpeg'), '本地预览带示例照片');
+  execFileSync(process.execPath, [join(root, 'scripts/build-preview.cjs')], { env: { ...process.env }, stdio: 'inherit' });
   const browser = await playwright.chromium.launch(LAUNCH);
   const summary = { plans: {}, faults: {} };
   try {

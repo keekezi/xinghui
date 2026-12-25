@@ -4,6 +4,7 @@
 const { spawn } = require('node:child_process');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { chromium, webkit } = require('playwright');
+const { loadSample, sampleDataUrl } = require('../e2e/lib/sample.cjs');
 
 const PORT = 8793;
 async function run(name, launch) {
@@ -34,7 +35,7 @@ async function run(name, launch) {
     await p.keyboard.press('a');
     await p.waitForTimeout(800);
     const t0 = Date.now();
-    await p.getByText('用示例看看').click();
+    await loadSample(p);
     await p.waitForFunction(() => document.querySelector('.frame canvas') || window.__xhError || /示意/.test(document.querySelector('.demo-note')?.textContent ?? ''), null, { timeout: 30000 }).catch(() => {});
     out.clickToResultMs = Date.now() - t0;
     await p.waitForTimeout(6000);

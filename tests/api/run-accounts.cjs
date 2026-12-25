@@ -166,7 +166,7 @@ function openDb(file) { const d = new DatabaseSync(file); d.exec('PRAGMA busy_ti
   console.log('启动与健康检查');
   {
     const h = await raw(S, 'GET', '/api/health');
-    check(h.status === 200 && h.json.version === '0.6.0' && JSON.stringify(h.json.accounts) === '{"enabled":true,"registration":true}', 'health：version 0.6.0，accounts { enabled: true, registration: true }', h.json.accounts);
+    check(h.status === 200 && h.json.version === '0.6.2' && JSON.stringify(h.json.accounts) === '{"enabled":true,"registration":true}', 'health：version 0.6.2，accounts { enabled: true, registration: true }', h.json.accounts);
     check(/"accounts":"on"/.test(S.out) && S.out.includes(`已创建管理员 ${BOSS}`) && !S.out.includes(BOSS_PW), '启动日志：accounts on、「已创建管理员 boss」，不含密码');
     check(existsSync(DBF) && db.prepare("SELECT value FROM settings WHERE key='schema_version'").get().value === '1', '数据库文件建好，schema_version = 1');
     const admins = db.prepare("SELECT username, must_change_password AS m, role FROM users WHERE role='admin'").all();
@@ -209,7 +209,7 @@ function openDb(file) { const d = new DatabaseSync(file); d.exec('PRAGMA busy_ti
     check(r.status === 200 && u.username === 'Alice_01' && u.nickname === '爱丽丝' && u.email === 'Alice@Example.com' && u.role === 'user' && u.currency === 'CNY' && u.mustChangePassword === false,
       '注册成功即登录，回 Me', u);
     check(JSON.stringify(Object.keys(u)) === JSON.stringify(['id', 'username', 'nickname', 'email', 'role', 'currency', 'mustChangePassword', 'plan', 'credits', 'limits'])
-      && JSON.stringify(u.plan) === '{"id":"free","periodEnd":null,"next":null}' && JSON.stringify(u.limits) === '{"concurrency":1,"batchMax":10}',
+      && JSON.stringify(u.plan) === '{"id":"free","periodEnd":null,"next":null}' && JSON.stringify(u.limits) === '{"concurrency":4,"batchMax":10}',
       'Me 字段与方案 5.1 一致；免费档 plan / limits', u.plan);
     check(u.credits.total === 100 && u.credits.gift === 100 && u.credits.plan === 0 && u.credits.pack === 0 && u.credits.nextExpire.amount === 100
       && Math.abs(u.credits.nextExpire.at - (t0 + 90 * DAY)) < 60000, '注册送 100 积分，90 天后到期', u.credits);
@@ -543,20 +543,20 @@ function openDb(file) { const d = new DatabaseSync(file); d.exec('PRAGMA busy_ti
     const u = await newUser(S, 'kate_1');
     fake.mode = 'slow'; fake.delay = 700;
     const first = u.post('/api/generate', genBody());
+    const rest = [0, 1, 2].map(() => u.post('/api/generate', genBody()));
     await sleep(150);
-    const second = await u.post('/api/generate', genBody());
-    const third = await u.post('/api/retouch', rtBody({ requestId: newId() }));
-    check(second.status === 429 && second.json.error.code === 'too_many_running' && second.json.error.limit === 1 && third.status === 429, '免费档同时 1 张：第二张 429 too_many_running', second.json.error);
-    const f = await first;
-    check(f.status === 200 && (await credits(u)).total === 90, '被拒的不扣，第一张照常');
+    const fifth = await u.post('/api/generate', genBody());
+    const rs = await Promise.all([first, ...rest]);
+    check(rs.every((r) => r.status === 200) && fifth.status === 429 && fifth.json.error.code === 'too_many_running' && fifth.json.error.limit === 4, '免费档同时 4 张，第 5 张 429 too_many_running', { ok: rs.map((r) => r.status), fifth: fifth.json.error });
+    check((await credits(u)).total === 60, '被拒的不扣，四张照常扣 40');
     const after = await u.post('/api/generate', genBody());
     check(after.status === 200, '前一张出完后可以再出');
     await admin.post(`/api/admin/users/${u.user.id}/plan`, { plan: 'pro' });
-    const batch = [0, 1, 2].map(() => u.post('/api/generate', genBody()));
+    const batch = [0, 1, 2, 3].map(() => u.post('/api/generate', genBody()));
     await sleep(150);
-    const fourth = await u.post('/api/retouch', rtBody({ requestId: newId() }));
-    const rs = await Promise.all(batch);
-    check(rs.every((r) => r.status === 200) && fourth.status === 429 && fourth.json.error.limit === 3, '专业档同时 3 张，第 4 张 429', rs.map((r) => r.status).concat(fourth.status));
+    const extra = await u.post('/api/retouch', rtBody({ requestId: newId() }));
+    const rs2 = await Promise.all(batch);
+    check(rs2.every((r) => r.status === 200) && extra.status === 429 && extra.json.error.limit === 4, '专业档同时 4 张，第 5 张 429', rs2.map((r) => r.status).concat(extra.status));
     fake.mode = 'ok';
   }
 
@@ -602,7 +602,7 @@ function openDb(file) { const d = new DatabaseSync(file); d.exec('PRAGMA busy_ti
     const o1 = await u.post('/api/orders', { item: 'plan:lite' });
     await admin.post(`/api/admin/orders/${o1.json.order.no}/paid`, { note: '微信转账' });
     let me = (await u.get('/api/me')).json.user;
-    check(me.plan.id === 'lite' && me.credits.plan === 600 && Math.abs(me.plan.periodEnd - (Date.now() + 30 * DAY)) < 60000 && JSON.stringify(me.limits) === '{"concurrency":2,"batchMax":20}',
+    check(me.plan.id === 'lite' && me.credits.plan === 600 && Math.abs(me.plan.periodEnd - (Date.now() + 30 * DAY)) < 60000 && JSON.stringify(me.limits) === '{"concurrency":4,"batchMax":20}',
       '订单收款后：轻享立即开通，30 天周期，套餐钱包 600，限制随档位', me.plan);
     await u.post('/api/generate', genBody());
     const o2 = await u.post('/api/orders', { item: 'plan:pro' });
@@ -718,6 +718,14 @@ function openDb(file) { const d = new DatabaseSync(file); d.exec('PRAGMA busy_ti
     const mkAdmin = await admin.post(`/api/admin/users/${uid}/update`, { role: 'admin' });
     const mkBack = await admin.post(`/api/admin/users/${uid}/update`, { role: 'user' });
     check(mkAdmin.json.user.role === 'admin' && mkBack.json.user.role === 'user', '设为管理员、再改回');
+    const mkStaff = await admin.post(`/api/admin/users/${uid}/update`, { role: 'staff' });
+    const meStaff = await u.get('/api/me');
+    const staffAdmin = await u.get('/api/admin/users');
+    const staffFilter = await admin.get('/api/admin/users?role=staff');
+    check(mkStaff.json.user.role === 'staff' && meStaff.json.user.role === 'staff', '设为员工：角色写回并出现在自己的会话里');
+    check(staffAdmin.status === 403 && staffAdmin.json.error.code === 'admin_required', '员工进不了管理后台');
+    check(staffFilter.status === 200 && staffFilter.json.items.some((x) => x.id === uid), '按角色筛员工');
+    await admin.post(`/api/admin/users/${uid}/update`, { role: 'user' });
     const bossId = db.prepare('SELECT id FROM users WHERE username = ?').get(BOSS).id;
     const selfDis = await admin.post(`/api/admin/users/${bossId}/update`, { disabled: true });
     const selfDemote = await admin.post(`/api/admin/users/${bossId}/update`, { role: 'user' });
@@ -891,7 +899,7 @@ function openDb(file) { const d = new DatabaseSync(file); d.exec('PRAGMA busy_ti
     const reg = await raw(O, 'POST', '/api/auth/register', { username: 'x_user', password: 'Passw0rd-x' });
     const adm = await raw(O, 'GET', '/api/admin/users');
     const evil = await raw(O, 'POST', '/api/generate', genBody(), { Origin: 'https://evil.example' });
-    check(JSON.stringify(h.json.accounts) === '{"enabled":false,"registration":false}' && h.json.version === '0.6.0', 'health：accounts { enabled: false, registration: false }');
+    check(JSON.stringify(h.json.accounts) === '{"enabled":false,"registration":false}' && h.json.version === '0.6.2', 'health：accounts { enabled: false, registration: false }');
     check(g.status === 200 && !('billing' in g.json) && rt.status === 200 && !('billing' in rt.json), '生图不需要登录、不计费、不看 op');
     check(me.status === 404 && reg.status === 404 && adm.status === 404, '账号接口都不存在（404）');
     check(evil.status === 200, '不做 Origin 校验（与 0.5.0 一样）');

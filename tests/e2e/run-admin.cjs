@@ -33,9 +33,9 @@ const now = Date.now();
 const two = (n) => String(n).padStart(2, '0');
 const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
 const PLANS = {
-  free: { name: '免费', credits: 100, limits: { concurrency: 1, batchMax: 10 } },
-  lite: { name: '轻享', credits: 600, limits: { concurrency: 2, batchMax: 20 } },
-  pro: { name: '专业', credits: 2000, limits: { concurrency: 3, batchMax: 50 } },
+  free: { name: '免费', credits: 100, limits: { concurrency: 4, batchMax: 10 } },
+  lite: { name: '轻享', credits: 600, limits: { concurrency: 4, batchMax: 20 } },
+  pro: { name: '专业', credits: 2000, limits: { concurrency: 4, batchMax: 50 } },
   studio: { name: '影楼', credits: 6000, limits: { concurrency: 4, batchMax: 200 } },
 };
 const ITEMS = { 'plan:lite': ['轻享月度套餐', 4900], 'plan:pro': ['专业月度套餐', 12900], 'plan:studio': ['影楼月度套餐', 29900], 'pack:s': ['小加油包', 2900], 'pack:m': ['中加油包', 8900], 'pack:l': ['大加油包', 23900] };
@@ -201,7 +201,7 @@ const server = http.createServer(async (req, res) => {
     if (m[2] === 'update') {
       if (u.id === me.id && (b.disabled === true || b.role === 'user')) return fail(res, 409, 'cannot_modify_self', '不能禁用或降级自己');
       if (typeof b.disabled === 'boolean') { u.disabled = b.disabled; if (b.disabled) for (const [k, v] of S.sessions) if (v === u.id) S.sessions.delete(k); }
-      if (b.role === 'admin' || b.role === 'user') u.role = b.role;
+      if (b.role === 'admin' || b.role === 'staff' || b.role === 'user') u.role = b.role;
       return send(res, 200, { user: adminUserOf(u) });
     }
     if (m[2] === 'password') {
@@ -483,16 +483,23 @@ async function usersFlow(page, base) {
   await page.waitForSelector('.adm-drawer', { state: 'detached' });
   check(await page.locator('tr[data-user="alice"].is-off').count() === 1, '关掉抽屉后，列表里那一行变成已禁用（不用整页刷新）');
 
-  // 设为管理员 / 自己不能改
+  // 调整角色 / 自己不能改
   await page.getByLabel('搜索用户').fill('bob');
   await page.waitForFunction(() => document.querySelectorAll('.adm-users-table tbody tr').length === 1 && document.querySelector('tr[data-user="bob"]'));
   await page.locator('tr[data-user="bob"]').click();
-  await page.getByRole('button', { name: '设为管理员' }).click();
-  await page.locator('.adm-dialog .adm-ok').click();
+  await page.getByRole('button', { name: '调整角色' }).click();
+  await page.locator('.adm-dialog .adm-pick select').selectOption('admin');
+  await page.locator('.adm-dialog button', { hasText: '保存' }).click();
   await page.waitForSelector('.adm-dialog', { state: 'detached' });
   check(user('bob').role === 'admin', '服务端：bob 成了管理员');
-  await page.getByRole('button', { name: '取消管理员' }).click();
-  await page.locator('.adm-dialog .adm-ok').click();
+  await page.getByRole('button', { name: '调整角色' }).click();
+  await page.locator('.adm-dialog .adm-pick select').selectOption('staff');
+  await page.locator('.adm-dialog button', { hasText: '保存' }).click();
+  await page.waitForSelector('.adm-dialog', { state: 'detached' });
+  check(user('bob').role === 'staff', '服务端：bob 成了员工');
+  await page.getByRole('button', { name: '调整角色' }).click();
+  await page.locator('.adm-dialog .adm-pick select').selectOption('user');
+  await page.locator('.adm-dialog button', { hasText: '保存' }).click();
   await page.waitForSelector('.adm-dialog', { state: 'detached' });
   check(user('bob').role === 'user', '再取消，bob 回到普通用户');
   await page.keyboard.press('Escape');
@@ -501,7 +508,7 @@ async function usersFlow(page, base) {
   await page.waitForSelector('tr[data-user="boss"]');
   await page.locator('tr[data-user="boss"]').click();
   await page.waitForSelector('.adm-drawer [data-balance]');
-  check(await page.getByRole('button', { name: '禁用账号' }).isDisabled() && await page.getByRole('button', { name: '取消管理员' }).isDisabled(), '自己的账号：禁用和取消管理员都是灰的');
+  check(await page.getByRole('button', { name: '禁用账号' }).isDisabled() && await page.getByRole('button', { name: '调整角色' }).isDisabled(), '自己的账号：禁用和调整角色都是灰的');
   await page.keyboard.press('Escape');
   await page.waitForSelector('.adm-drawer', { state: 'detached' });
 }
@@ -854,7 +861,7 @@ async function realMain() {
     await page.waitForSelector('.adm-dialog', { state: 'detached' });
     await page.waitForFunction(() => document.querySelector('.adm-drawer [data-balance]')?.textContent === '2,600', null, { timeout: 10000 });
     let me = (await mia.get('/api/me')).json.user;
-    check(me.plan.id === 'pro' && me.limits.concurrency === 3 && me.limits.batchMax === 50 && me.credits.total === 2600, '用户端：专业档、余额 2600、并发 3、批量 50', JSON.stringify({ plan: me.plan.id, limits: me.limits, total: me.credits.total }));
+    check(me.plan.id === 'pro' && me.limits.concurrency === 4 && me.limits.batchMax === 50 && me.credits.total === 2600, '用户端：专业档、余额 2600、并发 4、批量 50', JSON.stringify({ plan: me.plan.id, limits: me.limits, total: me.credits.total }));
     await page.keyboard.press('Escape');
     await page.waitForSelector('.adm-drawer', { state: 'detached' });
 

@@ -91,10 +91,13 @@ export function bootAccount(): Promise<void> {
 /** 账号系统开着且已登录 */
 export const signedIn = (): boolean => account.get().enabled && !!account.get().me;
 
-/** 套餐给的同时出图上限；账号系统关着或没登录时不设限（返回 Infinity） */
+/** 套餐给的同时出图上限；账号系统关着、没登录、管理员和员工不设限（返回 Infinity） */
 export function concurrencyCap(): number {
-  const me = account.get().me;
-  return account.get().enabled && me ? Math.max(1, me.limits.concurrency) : Infinity;
+  const st = account.get();
+  const me = st.me;
+  if (!st.enabled || !me) return Infinity;
+  if (me.role === 'admin' || me.role === 'staff') return Infinity;
+  return Math.max(1, me.limits.concurrency);
 }
 /** 套餐给的批量单次上限；账号系统关着或没登录时不设限 */
 export function batchCap(): number {

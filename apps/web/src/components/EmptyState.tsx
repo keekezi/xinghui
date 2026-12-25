@@ -1,5 +1,5 @@
 // 空状态：整个看片台就是一个放照片的地方。
-import { pickFile, loadSample } from '../state';
+import { pickFile } from '../state';
 import { useCapability } from '../mretouch/capability';
 import { Btn } from './controls';
 import { Logo } from './Logo';
@@ -23,7 +23,6 @@ export function EmptyState() {
       {cap.local === 'failed' && <p className="empty-gpu" role="note">这台电脑不支持图形加速，放进来的照片将用模型修图。</p>}
       <div className="empty-actions">
         <Btn variant="primary" onClick={pickFile}>选择照片</Btn>
-        <Btn onClick={loadSample}>用示例看看</Btn>
       </div>
       {/* 三步依次弹出：Motion Prompt #002 Stagger，间隔 0.12 s，回弹缓出 */}
       <ol className="empty-steps">

@@ -24,7 +24,7 @@ const alias = { '@xinghui/recipe': join(root, 'packages/recipe/src/index.ts'), '
   const synth = synthFacePng(768, 1024, {});
   images.push({ name: '合成人像 768×1024', mime: 'image/png', b64: synth.toString('base64') });
   const args = process.argv.slice(2);
-  const files = args.length ? args : [join(root, 'apps/web/public/samples/sample.jpg')].filter(existsSync);
+  const files = args.length ? args : [join(root, 'tests/fixtures/sample.jpg')].filter(existsSync);
   for (const f of files) images.push({ name: f.replace(root, '').replace(/\\/g, '/'), mime: f.endsWith('.png') ? 'image/png' : 'image/jpeg', b64: readFileSync(f).toString('base64') });
 
   const variants = [

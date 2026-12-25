@@ -65,7 +65,7 @@ section('本机记忆的读取与校验');
   const s = mr.get();
   check(s.mode === 'model', '修图方式沿用 xh.mretouch.mode');
   check(s.modeForced === false && s.consent === false, '启动时不是系统强切、没有同意');
-  check(s.concurrency === 2, '并发数坏值退回默认 2', String(s.concurrency));
+  check(s.concurrency === 3, '并发数坏值退回默认 3', String(s.concurrency));
   check(s.saveToAssets === false, '存进资产库的开关沿用');
   check(eq(s.lastStyles, { wedding: 'korean' }), '每个品类上次的风格：坏项丢掉', JSON.stringify(s.lastStyles));
   check(s.spec.kind === 'recipe' && s.spec.category === 'wedding' && s.spec.out === '2k', '上次的整套要求沿用');

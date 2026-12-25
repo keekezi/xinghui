@@ -10,9 +10,10 @@ const K_LIB = 'xh.t2i.lib';
 const K_UI = 'xh.t2i.ui';
 const K_SEQ = 'xh.t2i.seq';
 const K_BACKUP = 'xh.t2i.lastBackup';
+const K_CONC_V2 = 'xh.t2i.concurrency.v2';
 
 export const DEFAULT_PREFS: Prefs = {
-  concurrency: 3,
+  concurrency: 4,
   currentProjectId: '',
   exportOptions: { format: 'png', quality: 0.92, size: { kind: 'asset' }, embedMeta: true, aiBadge: false, manifest: true, pattern: '{项目}_{标题}_{日期}_{序号}' },
   grid: 'm',
@@ -177,7 +178,18 @@ function saneUi(raw: unknown): UiPrefs {
 // ---------------------------------------------------------------------------
 // 对外
 // ---------------------------------------------------------------------------
-export function readPrefs(): Prefs { return sanePrefs(load(K_PREFS)); }
+export function readPrefs(): Prefs {
+  const p = sanePrefs(load(K_PREFS));
+  // 旧版本默认值偏小，升级一次到 4；用户之后手动改回 1 不再覆盖
+  try {
+    if (!globalThis.localStorage?.getItem(K_CONC_V2)) {
+      p.concurrency = DEFAULT_PREFS.concurrency;
+      save(K_PREFS, p);
+      globalThis.localStorage?.setItem(K_CONC_V2, '1');
+    }
+  } catch { /* 存不了就按默认值用 */ }
+  return p;
+}
 export function writePrefs(p: Prefs): void { save(K_PREFS, p); }
 export function readLib(): LibPrefs { return saneLib(load(K_LIB)); }
 export function writeLib(l: LibPrefs): void { save(K_LIB, l); }

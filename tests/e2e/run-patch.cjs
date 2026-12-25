@@ -12,9 +12,10 @@ const { execFileSync } = require('node:child_process');
 const { existsSync, mkdirSync, rmSync } = require('node:fs');
 const { join } = require('node:path');
 const { chromium } = require('playwright');
+const { loadSample, sampleDataUrl } = require('./lib/sample.cjs');
 
 const root = join(__dirname, '../..');
-const sample = join(root, 'apps/web/public/samples/sample.jpg');
+const sample = join(root, 'tests/fixtures/sample.jpg');
 const outDir = join(root, 'tmp/patch');
 const html = join(root, 'dist-preview/星绘本地预览.html');
 const ORIGIN = 'http://patch.local';
@@ -79,7 +80,7 @@ function seam(s, r) {
     await page.waitForSelector('.intro');
     await page.keyboard.press('Shift');
     await page.waitForSelector('.intro', { state: 'detached' });
-    await page.getByRole('button', { name: '用示例看看' }).click();
+    await loadSample(page);
     const ready = () => page.waitForFunction(() => window.__xh.settled && window.__t.canvas('after') && window.__t.canvas('after').width > 0, null, { timeout: 240000, polling: 400 });
     await ready();
     await page.waitForTimeout(1500);

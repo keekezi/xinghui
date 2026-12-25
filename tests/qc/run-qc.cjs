@@ -8,9 +8,10 @@ const { join } = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { build } = require('esbuild');
 const { chromium } = require('playwright');
+const { loadSample, sampleDataUrl } = require('../e2e/lib/sample.cjs');
 
 const root = join(__dirname, '../..');
-const sample = join(root, 'apps/web/public/samples/sample.jpg');
+const sample = join(root, 'tests/fixtures/sample.jpg');
 const ORIGIN = 'http://qc.local';
 const LAUNCH = { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } };
 let failures = 0;
@@ -109,7 +110,7 @@ const PAGE = async () => {
     await ui.waitForSelector('.intro');
     await ui.keyboard.press('Shift');
     await ui.waitForSelector('.intro', { state: 'detached' });
-    await ui.getByRole('button', { name: '用示例看看' }).click();
+    await loadSample(ui);
     const qc = await (await ui.waitForFunction(() => window.__xh.settled && window.__xh.report && window.__xh.report.qc ? window.__xh.report.qc : null, null, { timeout: 240000, polling: 500 })).jsonValue();
     await ui.waitForTimeout(1500);
     const qc2 = await ui.evaluate(() => window.__xh.report.qc);

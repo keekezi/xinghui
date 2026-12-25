@@ -44,6 +44,7 @@ export function UserMenu(): ReactNode {
   }, [open]);
   if (!me) return null;
   const name = me.nickname || me.username;
+  const roleLabel = me.role === 'admin' ? '管理员' : me.role === 'staff' ? '员工' : '';
   const items: { id: string; label: string; run: () => void; danger?: boolean }[] = [
     { id: 'account', label: '账户中心', run: () => goAccount('overview') },
     { id: 'plans', label: '套餐与积分', run: () => goAccount('plans') },
@@ -62,7 +63,7 @@ export function UserMenu(): ReactNode {
         <div className="acc-menu-list" role="menu" aria-label="账号菜单">
           <div className="acc-menu-who">
             <b>{name}</b>
-            <span>@{me.username} · {planName(me.plan.id)}{me.role === 'admin' ? ' · 管理员' : ''}</span>
+            <span>@{me.username} · {planName(me.plan.id)}{roleLabel ? ` · ${roleLabel}` : ''}</span>
           </div>
           {items.map((it, i) => (
             <button

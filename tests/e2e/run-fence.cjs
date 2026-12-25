@@ -20,9 +20,10 @@ const { existsSync } = require('node:fs');
 const { join } = require('node:path');
 const { build } = require('esbuild');
 const { chromium } = require('playwright');
+const { loadSample, sampleDataUrl } = require('./lib/sample.cjs');
 
 const root = join(__dirname, '../..');
-const sample = join(root, 'apps/web/public/samples/sample.jpg');
+const sample = join(root, 'tests/fixtures/sample.jpg');
 const html = join(root, 'dist-preview/星绘本地预览.html');
 const ORIGIN = 'http://fence.local';
 const LAUNCH = { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } };
@@ -144,7 +145,7 @@ async function openApp(browser, stuckFromStart) {
   await page.keyboard.press('Shift');
   await page.waitForSelector('.intro', { state: 'detached' });
   const t0 = Date.now();
-  await page.getByRole('button', { name: '用示例看看' }).click();
+  await loadSample(page);
   await page.waitForFunction(() => window.__xh.settled && document.querySelector('canvas[data-layer="after"]') && document.querySelector('canvas[data-layer="after"]').width > 0, null, { timeout: 240000, polling: 200 });
   return { ctx, page, errors, readyMs: Date.now() - t0 };
 }

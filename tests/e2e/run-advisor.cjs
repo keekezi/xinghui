@@ -15,6 +15,7 @@ const { existsSync, mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
+const { loadSample, sampleDataUrl } = require('./lib/sample.cjs');
 
 const root = join(__dirname, '../..');
 const SERVER = join(root, 'apps/api/server.mjs');
@@ -106,7 +107,7 @@ async function waitReady(page, name = '示例人像') {
   );
 }
 async function openSample(page, settled = true) {
-  await page.getByRole('button', { name: '用示例看看' }).click();
+  await loadSample(page);
   if (settled) await waitReady(page);
   // 只等到「出片」（显影结束、成片画布在），不等精修档：用来检查建议回来之前的样子
   else await page.waitForFunction(() => document.querySelector('.app.is-ready') && document.querySelector('canvas[data-layer="after"]') && document.querySelector('.file span')?.textContent === '示例人像', null, { timeout: 180000, polling: 'raf' });
@@ -118,7 +119,7 @@ function watch(page, errors, apiRequests) {
 }
 
 (async () => {
-  if (!existsSync(join(root, 'apps/web/public/samples/sample.jpg'))) {
+  if (!existsSync(join(root, 'tests/fixtures/sample.jpg'))) {
     console.log('没有内置示例照片 apps/web/public/samples/sample.jpg，跳过。');
     process.exit(0);
   }
@@ -303,7 +304,7 @@ function watch(page, errors, apiRequests) {
       await page.goto(origin + '/');
       await skipIntro(page);
       const names = await page.evaluate(async () => {
-        const bm = await createImageBitmap(await (await fetch('/samples/sample.jpg')).blob());
+        const bm = await createImageBitmap(await (await fetch(window.__XH_SAMPLE__)).blob());
         const files = [];
         for (let i = 0; i < 4; i++) {
           const c = document.createElement('canvas'); c.width = 480; c.height = 640;
@@ -350,7 +351,7 @@ function watch(page, errors, apiRequests) {
       await page.goto(origin + '/');
       await skipIntro(page);
       const names = await page.evaluate(async () => {
-        const bm = await createImageBitmap(await (await fetch('/samples/sample.jpg')).blob());
+        const bm = await createImageBitmap(await (await fetch(window.__XH_SAMPLE__)).blob());
         const files = [];
         for (let i = 0; i < 3; i++) {
           const c = document.createElement('canvas'); c.width = 480; c.height = 640;

@@ -10,10 +10,16 @@ import {
   KIND_NAME, OP_NAME, PLAN_IDS, PLAN_NAME, ROLE_NAME, STATUS_NAME, TIER_NAME, WALLET_NAME,
   adjustCredits, adminError, dateText, daysLeft, getUser, int, money, resetPassword, setUserPlan, strongPassword, timeText, updateUser,
 } from './api';
-import type { AdminUser, PlanId, UserDetail, Wallet } from './api';
-import { AdmDialog, Badge, ConfirmDialog, ErrorBox, Loading, PlanBadge, admToast, copyText, useLayer } from './ui';
+import type { AdminUser, PlanId, Role, UserDetail, Wallet } from './api';
+import { AdmDialog, Badge, ConfirmDialog, ErrorBox, Loading, Pick, PlanBadge, admToast, copyText, useLayer } from './ui';
 
 type Action = null | 'credits' | 'plan' | 'disable' | 'role' | 'password';
+
+const ROLE_CHOICES = [
+  { id: 'user', label: '用户' },
+  { id: 'staff', label: '员工' },
+  { id: 'admin', label: '管理员' },
+] as const;
 
 export function UserDrawer({ userId, myId, onClose, onChanged }: { userId: number; myId: number; onClose: () => void; onChanged: (u: AdminUser) => void }) {
   const panel = useRef<HTMLElement>(null);
@@ -99,7 +105,7 @@ export function UserDrawer({ userId, myId, onClose, onChanged }: { userId: numbe
                   <ActionBtn icon="plus" onClick={() => setAction('credits')}>加减积分</ActionBtn>
                   <ActionBtn icon="plan" onClick={() => setAction('plan')}>开或改套餐</ActionBtn>
                   <ActionBtn icon="key" onClick={() => setAction('password')}>重置密码</ActionBtn>
-                  <ActionBtn icon="crown" disabled={self} title={self ? '不能改自己的角色' : undefined} onClick={() => setAction('role')}>{u.role === 'admin' ? '取消管理员' : '设为管理员'}</ActionBtn>
+                  <ActionBtn icon="crown" disabled={self} title={self ? '不能改自己的角色' : undefined} onClick={() => setAction('role')}>调整角色</ActionBtn>
                   <ActionBtn icon="ban" danger={!u.disabled} disabled={self} title={self ? '不能禁用自己' : undefined} onClick={() => setAction('disable')}>{u.disabled ? '启用账号' : '禁用账号'}</ActionBtn>
                 </div>
                 {self && <p className="adm-muted adm-sec-note">这是你自己的账号：角色和禁用状态要由另一位管理员来改。</p>}
@@ -162,8 +168,8 @@ export function UserDrawer({ userId, myId, onClose, onChanged }: { userId: numbe
 
       {u && action === 'credits' && <CreditsDialog user={u} onClose={() => setAction(null)} onDone={done} />}
       {u && action === 'plan' && <PlanDialog user={u} onClose={() => setAction(null)} onDone={done} />}
+      {u && action === 'role' && <RoleDialog user={u} onClose={() => setAction(null)} onDone={done} />}
       {u && action === 'disable' && <ToggleDialog user={u} kind="disable" onClose={() => setAction(null)} onDone={done} />}
-      {u && action === 'role' && <ToggleDialog user={u} kind="role" onClose={() => setAction(null)} onDone={done} />}
       {u && action === 'password' && <PasswordDialog user={u} onClose={() => setAction(null)} onDone={() => { void load(); }} />}
     </div>,
     document.body,
@@ -373,6 +379,42 @@ function ToggleDialog({ user, kind, onClose, onDone }: { user: AdminUser; kind: 
       title={toAdmin ? `把 ${user.username} 设为管理员` : `取消 ${user.username} 的管理员`} ok={toAdmin ? '设为管理员' : '取消管理员'} danger={toAdmin} busy={busy} error={error} onOk={() => void run()} onClose={onClose}
       body={toAdmin ? <p>管理员能看所有用户、改积分和套餐、改模型密钥。只给信得过的人。</p> : <p>对方变回普通用户，看不到后台，也进不了「模型与密钥」。</p>}
     />
+  );
+}
+
+// ———— 调整角色：用户 / 员工 / 管理员 ————
+
+function RoleDialog({ user, onClose, onDone }: { user: AdminUser; onClose: () => void; onDone: (t: string) => void }) {
+  const [role, setRole] = useState<Role>(user.role);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const changed = role !== user.role;
+  const run = async () => {
+    if (!changed) { onClose(); return; }
+    setBusy(true); setError(null);
+    try {
+      await updateUser(user.id, { role });
+      onDone(`${user.username} 现在是${ROLE_NAME[role]}`);
+    } catch (e) { setError(adminError(e)); setBusy(false); }
+  };
+  return (
+    <AdmDialog
+      title={`调整 ${user.username} 的角色`} onClose={busy ? () => {} : onClose}
+      footer={
+        <>
+          <Btn variant="quiet" disabled={busy} onClick={onClose}>取消</Btn>
+          <Btn variant="primary" disabled={busy || !changed} onClick={() => void run()}>{busy && <Spinner size={12} />}保存</Btn>
+        </>
+      }
+    >
+      <div className="adm-confirm">
+        <Pick<Role> label="角色" value={role} options={ROLE_CHOICES} onChange={setRole} />
+        <p><b>员工</b>：不受套餐并发上限限制，仍按用量扣积分，进不了管理后台。</p>
+        <p><b>管理员</b>：能看所有用户、改积分和套餐、改模型密钥。只给信得过的人。</p>
+        <p><b>用户</b>：按套餐限制同时出图数。</p>
+      </div>
+      {error && <p className="adm-error" role="alert">{error}</p>}
+    </AdmDialog>
   );
 }
 

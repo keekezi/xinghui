@@ -16,7 +16,7 @@ const say = (s) => { console.log(s); out.push(s); };
   const w = await build({ ...common, entryPoints: [join(root, 'apps/web/src/analyze.worker.ts')], format: 'iife' });
   const m = await build({ ...common, entryPoints: [join(__dirname, 'real-entry.ts')], format: 'iife', define: { __XH_WORKER_SRC__: JSON.stringify(w.outputFiles[0].text), 'import.meta.url': '"about:blank"' } });
   const html = `<!doctype html><meta charset="utf-8"><body><script>${m.outputFiles[0].text.replace(/<\/script/g, '<\\/script')}</script></body>`;
-  const files = process.argv.slice(2).length ? process.argv.slice(2) : [join(root, 'apps/web/public/samples/sample.jpg')].filter(existsSync);
+  const files = process.argv.slice(2).length ? process.argv.slice(2) : [join(root, 'tests/fixtures/sample.jpg')].filter(existsSync);
   const browser = await playwright.chromium.launch({ args: ['--disable-gpu', '--disable-webgl', '--disable-webgl2'] });
   const page = await browser.newPage();
   await page.route('http://real.local/**', (r) => r.fulfill({ body: html, contentType: 'text/html; charset=utf-8' }));

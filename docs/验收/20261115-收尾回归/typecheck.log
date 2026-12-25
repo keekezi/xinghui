@@ -1,4 +1,0 @@
-
-> xinghui-aesthetic@0.5.0 typecheck
-> tsc -p packages/engine && tsc -p packages/recipe && tsc -p apps/web
-

@@ -4,7 +4,7 @@ import { ApiError, explainError } from '../api';
 import type { Currency, LedgerItem, OrderStatus, PlanId } from '../account/api';
 
 export type { LedgerItem, OrderStatus, PlanId, Currency };
-export type Role = 'user' | 'admin';
+export type Role = 'user' | 'staff' | 'admin';
 export type Wallet = 'gift' | 'pack';
 
 export interface Credits { total: number; plan: number; pack: number; gift: number; nextExpire: { amount: number; at: number } | null }
@@ -109,7 +109,7 @@ export function normUser(raw: unknown): AdminUser {
     : { id: str(p, 'free') as PlanId, periodEnd: numOrNull(r.planPeriodEnd ?? r.periodEnd ?? r.plan_period_end), next: strOrNull(r.planNext ?? r.plan_next) };
   return {
     id: num(r.id), username: str(r.username), nickname: str(r.nickname, str(r.username)), email: strOrNull(r.email),
-    role: r.role === 'admin' ? 'admin' : 'user', disabled: !!r.disabled, mustChangePassword: !!(r.mustChangePassword ?? r.must_change_password),
+    role: r.role === 'admin' ? 'admin' : r.role === 'staff' ? 'staff' : 'user', disabled: !!r.disabled, mustChangePassword: !!(r.mustChangePassword ?? r.must_change_password),
     currency: r.currency === 'JPY' ? 'JPY' : 'CNY', plan, credits: normCredits(r),
     createdAt: num(r.createdAt ?? r.created_at), lastLoginAt: numOrNull(r.lastLoginAt ?? r.last_login_at), note: strOrNull(r.note),
   };
@@ -219,7 +219,7 @@ export const saveSiteSettings = (p: { registrationOpen: boolean }) => call<unkno
 
 export const PLAN_NAME: Record<string, string> = { free: '免费', lite: '轻享', pro: '专业', studio: '影楼' };
 export const PLAN_IDS: readonly PlanId[] = ['free', 'lite', 'pro', 'studio'];
-export const ROLE_NAME: Record<Role, string> = { user: '用户', admin: '管理员' };
+export const ROLE_NAME: Record<Role, string> = { user: '用户', staff: '员工', admin: '管理员' };
 export const WALLET_NAME: Record<string, string> = { plan: '套餐', pack: '加油包', gift: '赠送' };
 export const OP_NAME: Record<string, string> = {
   txt2img: '文生图', txt2img_ref: '文生图带参考图', mretouch_standard: '模型修图·普修', mretouch_refined: '模型修图·精修',

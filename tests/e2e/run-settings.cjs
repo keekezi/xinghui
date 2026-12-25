@@ -14,6 +14,7 @@ const http = require('node:http');
 const { extname, join, normalize } = require('node:path');
 const zlib = require('node:zlib');
 const { chromium } = require('playwright');
+const { sampleDataUrl } = require('./lib/sample.cjs');
 
 const root = join(__dirname, '../..');
 const shots = join(root, 'docs/验收/20261115-设置与AI生图/截图');
@@ -379,7 +380,7 @@ async function refineFlow(page, base) {
 
   // 拖一张照片进去，等出片（引擎能用时是本机成片，用不了时自动进模型修图）
   await page.evaluate(async () => {
-    const b = await (await fetch('/samples/sample.jpg')).blob();
+    const b = await (await fetch(window.__XH_SAMPLE__)).blob();
     const dt = new DataTransfer();
     dt.items.add(new File([b], '客片01.jpg', { type: 'image/jpeg' }));
     document.querySelector('.stage').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
@@ -457,6 +458,7 @@ async function refineFlow(page, base) {
   try {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, locale: 'zh-CN' });
     const page = await ctx.newPage();
+    await page.addInitScript((u) => { window.__XH_SAMPLE__ = u; }, sampleDataUrl);
     page.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`[console] ${m.text()}`); });
     await settingsFlow(page, base);

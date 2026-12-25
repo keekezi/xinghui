@@ -79,8 +79,6 @@ function raw(port, method, path, headers = {}) {
     check(js.headers['cache-control'] === 'public, max-age=31536000, immutable', '/assets/*：一年 + immutable', js.headers['cache-control']);
     const css = await raw(P, 'GET', `/assets/${cssName}`);
     check(css.status === 200 && css.headers['content-type'] === 'text/css; charset=utf-8', 'CSS 类型', css.headers['content-type']);
-    const jpg = await raw(P, 'GET', '/samples/sample.jpg');
-    check(jpg.status === 200 && jpg.headers['content-type'] === 'image/jpeg' && jpg.headers['cache-control'] === 'public, max-age=3600' && !jpg.headers['content-encoding'], '示例照片：image/jpeg、缓存一小时、不压缩', { ct: jpg.headers['content-type'], cc: jpg.headers['cache-control'] });
 
     console.log('\ngzip、ETag、HEAD');
     const gz = await raw(P, 'GET', `/assets/${jsName}`, { 'Accept-Encoding': 'gzip, deflate, br' });
@@ -161,8 +159,8 @@ function raw(port, method, path, headers = {}) {
   console.log('\nCSP 之下完整跑一遍（Playwright）');
   let chromium = null;
   try { ({ chromium } = require('playwright')); } catch { /* 没有 playwright 时跳过 */ }
-  if (!chromium || !existsSync(join(www, 'samples/sample.jpg'))) {
-    console.log('  （没有 playwright 或示例照片，跳过浏览器部分）');
+  if (!chromium || !existsSync(join(root, 'tests/fixtures/sample.jpg'))) {
+    console.log('  （没有 playwright 或测试样片，跳过浏览器部分）');
   } else {
     const s2 = await startServer({ XH_STATIC_DIR: www, XH_LOG_STATIC: '0' });
     // 强制软件渲染时毛玻璃模糊会把截图拖到超时（Chromium 自身的行为，见 docs/验收/20261115-导出卡死修复/验收记录.md 第 8 节），启动器给页面注入关掉它的样式
@@ -183,7 +181,11 @@ function raw(port, method, path, headers = {}) {
       await page.waitForSelector('.intro');
       await page.keyboard.press('Shift');
       await page.waitForSelector('.intro', { state: 'detached' });
-      await page.getByRole('button', { name: '用示例看看' }).click();
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.getByRole('button', { name: '选择照片', exact: true }).click(),
+      ]);
+      await chooser.setFiles(join(root, 'tests/fixtures/sample.jpg'));
       await page.waitForFunction(() => document.querySelector('.app.is-ready') && window.__xh && window.__xh.settled && document.querySelector('canvas[data-layer="after"]'), null, { timeout: 180000, polling: 300 });
       const info = await page.evaluate(() => ({ mode: window.__xh.analyzer.mode, size: window.__xh.size, q: window.__xh.quality }));
       check(info.mode === 'worker', '分析 Worker（Blob URL）在 CSP 下正常建起来，没有退回主线程', info);

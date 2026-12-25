@@ -7,6 +7,7 @@ import type { BaseKind, ModelSpec, RecipeTier, RetouchMode, RetouchOptions } fro
 export const PREFS_KEY = 'xh.mretouch.prefs';
 export const MODE_KEY = 'xh.mretouch.mode';
 export const SLOW_HINT_KEY = 'xh.mretouch.slowHintOff';
+const CONC_V2_KEY = 'xh.mretouch.concurrency.v2';
 export const FAVORITES_MAX = 12;
 
 export interface MRetouchPrefs {
@@ -22,7 +23,7 @@ export interface MRetouchPrefs {
 }
 
 export const DEFAULT_PREFS: MRetouchPrefs = {
-  mode: 'local', spec: null, lastStyles: {}, concurrency: 2, saveToAssets: true, favorites: [], slowHintOff: false,
+  mode: 'local', spec: null, lastStyles: {}, concurrency: 3, saveToAssets: true, favorites: [], slowHintOff: false,
 };
 
 const TIERS: readonly Tier[] = ['1k', '2k', '4k'];
@@ -112,6 +113,11 @@ export function loadPrefs(): MRetouchPrefs {
         if (spec) out.favorites.push({ id: f.id, name: f.name, spec });
       }
     }
+  }
+  // 旧版本默认 2，升级一次到 3；用户之后手动改回 1/2 不再覆盖
+  if (!storage()?.getItem(CONC_V2_KEY)) {
+    out.concurrency = DEFAULT_PREFS.concurrency;
+    storage()?.setItem(CONC_V2_KEY, '1');
   }
   const mode = storage()?.getItem(MODE_KEY) ?? null;
   if (mode === 'local' || mode === 'model') out.mode = mode;

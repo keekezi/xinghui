@@ -5,7 +5,7 @@
 // 覆盖方案第 9 节里能自动化的条目：
 //   一、没有显卡：空状态提示 → 自动进模型修图、引导卡、本机侧置灰、底图只有原片 → 修一张 → 特写确认 → 导出 1K/2K/4K 读像素核对比例
 //       → data-gpu=soft、遮罩没有毛玻璃 → 用量流水与我的资产 → 「帮我瘦脸」可提交、该版保脸为关并写原因 → 取消 → 失败卡 → 结果待确认与核对
-//       → 追加三种比例的照片、同样要求做其余 N 张（并发不超过 2）→ 全部通过 → 全部导出 → 版本切换、不采用与撤回、局部重做框选与预设
+//       → 追加三种比例的照片、同样要求做其余 N 张（并发不超过 3）→ 全部通过 → 全部导出 → 版本切换、不采用与撤回、局部重做框选与预设
 //   二、有显卡（软件渲染）：本机修图默认 → 很慢提示 → 顶栏「模型精修」一步转精修（档次精修、底图本机成片）→ 修一张，对比左侧默认本机成片
 //       → 切回本机修图配方还在、再切回模型成片还在 → 批量确认框（还没有样片时的提醒）
 //   三、两套外观、宽屏与 390 宽窄屏截图。
@@ -21,6 +21,7 @@ const { extname, join, normalize } = require('node:path');
 const zlib = require('node:zlib');
 const { chromium } = require('playwright');
 const { launchSoftGpu } = require('./lib/soft-gpu.cjs');
+const { sampleDataUrl } = require('./lib/sample.cjs');
 
 const root = join(__dirname, '../..');
 const shots = join(root, 'docs/验收/20261115-模型修图/截图');
@@ -279,7 +280,7 @@ async function noGpuFlow(browser, base) {
   check(emptyLine.includes('这台电脑不支持图形加速，放进来的照片将用模型修图'), '一.1 空状态页提前说明会用模型修图', emptyLine);
   await shot(page, '01-无显卡-空状态-暗房.png');
 
-  const [orig] = await drop(page, [['/samples/sample.jpg', '客片01.jpg', 'image/jpeg']]);
+  const [orig] = await drop(page, [[sampleDataUrl, '客片01.jpg', 'image/jpeg']]);
   const [W, H] = orig;
   await page.waitForSelector('.mr-stage', { timeout: 60000 });
   await page.waitForSelector('.mr-guide', { timeout: 30000 });
@@ -551,7 +552,7 @@ async function noGpuFlow(browser, base) {
   await page.locator('.mr-rest').click();
   await page.waitForSelector('.mr-confirm', { timeout: 5000 });
   const restAsk = await page.locator('.mr-confirm').innerText();
-  check(restAsk.includes('每张按一张计费') && restAsk.includes('同时做 2 张'), '五.27 多张提交前弹确认框：计费与并发、时长', restAsk.replace(/\s+/g, ' '));
+  check(restAsk.includes('每张按一张计费') && restAsk.includes('同时做 3 张'), '五.27 多张提交前弹确认框：计费与并发、时长', restAsk.replace(/\s+/g, ' '));
   await page.locator('.mr-confirm-ok').click();
   await page.waitForFunction(() => document.querySelectorAll('.strip-cell [class*="mr-badge"]').length >= 3, null, { polling: 250, timeout: 10000 }).catch(() => {});
   await settle(page, 600);
@@ -562,7 +563,7 @@ async function noGpuFlow(browser, base) {
   await page.keyboard.press('ArrowRight');
   await settle(page, 300);
   await page.waitForFunction(() => window.__xhMr.state.jobs.filter((j) => ['queued', 'preparing', 'running', 'checking'].includes(j.status)).length === 0, null, { polling: 250, timeout: 90000 });
-  check(S.inflightMax <= 2, '五.28 同一时间进行中的不超过 2 张', `最多 ${S.inflightMax}`);
+  check(S.inflightMax <= 3, '五.28 同一时间进行中的不超过 3 张', `最多 ${S.inflightMax}`);
   const sB = await mrState(page);
   const ids = Object.keys(sB.photos).map(Number).sort((a, b) => a - b);
   const sizes = [orig, ...extra];
@@ -632,7 +633,7 @@ async function gpuFlow(base) {
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(`[console] ${m.text()}`); });
     await page.goto(`${base}/?theme=darkroom`);
     await skipIntro(page);
-    const [orig] = await drop(page, [['/samples/sample.jpg', '客片11.jpg', 'image/jpeg']]);
+    const [orig] = await drop(page, [[sampleDataUrl, '客片11.jpg', 'image/jpeg']]);
     await page.waitForSelector('canvas[data-layer="after"]', { timeout: 120000 });
     await page.waitForSelector('.app.is-ready', { timeout: 120000 });
     const s0 = await mrState(page);
@@ -715,7 +716,7 @@ async function lookFlow(browser, base) {
     const page = await ctx.newPage();
     await page.goto(`${base}/?theme=${theme}`);
     await skipIntro(page);
-    await drop(page, [['/samples/sample.jpg', '客片21.jpg', 'image/jpeg'], ['/fixtures/p23.png', '客片22.png', 'image/png']]);
+    await drop(page, [[sampleDataUrl, '客片21.jpg', 'image/jpeg'], ['/fixtures/p23.png', '客片22.png', 'image/png']]);
     await page.waitForSelector('.mr-guide', { timeout: 60000 });
     await settle(page, 600);
     await shot(page, `30-引导卡-${theme === 'studio' ? '影楼' : '暗房'}.png`);
@@ -892,7 +893,7 @@ async function fixFlow(browser, base) {
     const page = await ctx.newPage();
     await page.goto(`${base}/?theme=darkroom`);
     await skipIntro(page);
-    await drop(page, [['/samples/sample.jpg', '客片41.jpg', 'image/jpeg']]);
+    await drop(page, [[sampleDataUrl, '客片41.jpg', 'image/jpeg']]);
     await page.waitForSelector('.mr-guide', { timeout: 60000 });
     await settle(page, 800);
     const g = await page.locator('.mr-guide').innerText();
@@ -919,7 +920,7 @@ async function fixFlow(browser, base) {
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(`[console] ${m.text()}`); });
     await page.goto(`${base}/?theme=${theme}`);
     await skipIntro(page);
-    await drop(page, [['/samples/sample.jpg', `客片5${theme === 'studio' ? 1 : 0}.jpg`, 'image/jpeg'], ['/fixtures/p11.png', '方图.png', 'image/png'], ['/fixtures/p23.png', '竖图.png', 'image/png'], ['/fixtures/p169.png', '横图.png', 'image/png']]);
+    await drop(page, [[sampleDataUrl, `客片5${theme === 'studio' ? 1 : 0}.jpg`, 'image/jpeg'], ['/fixtures/p11.png', '方图.png', 'image/png'], ['/fixtures/p23.png', '竖图.png', 'image/png'], ['/fixtures/p169.png', '横图.png', 'image/png']]);
     await page.waitForSelector('.mr-guide', { timeout: 60000 });
     await settle(page, 800);
     const dupToast = await page.locator('.toast').allInnerTexts();

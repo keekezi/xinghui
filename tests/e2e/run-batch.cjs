@@ -5,6 +5,7 @@
 // 不写盘；截图和导出的文件写到 tmp/e2e/（批量开头的文件名）。任何断言失败退出码为 1。
 // 软件渲染（SwiftShader）下 backdrop-filter 会让合成器积压、截图极慢：测试里关掉它，原因见 tests/e2e/lib/soft-gpu.cjs
 const { launchSoftGpu } = require('./lib/soft-gpu.cjs');
+const { sampleDataUrl } = require('./lib/sample.cjs');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { existsSync, mkdirSync, readFileSync, rmSync } = require('node:fs');
@@ -12,7 +13,7 @@ const { join } = require('node:path');
 const { chromium } = require('playwright');
 
 const root = join(__dirname, '../..');
-const sample = join(root, 'tmp/样片.jpg');
+const sample = join(root, 'tests/fixtures/sample.jpg');
 const outDir = join(root, 'tmp/e2e');
 const dlDir = join(outDir, '批量导出');
 const localHtml = join(root, 'dist-preview/星绘本地预览.html');
@@ -150,6 +151,7 @@ const waitName = (page, name) => page.waitForFunction((n) => document.querySelec
     const downloads = [];
     page.on('download', (d) => downloads.push({ d, t: Date.now() }));
     await page.addInitScript(PAGE_HELPERS);
+    await page.addInitScript((u) => { window.__XH_SAMPLE__ = u; }, sampleDataUrl);
     await open(page, localHtml);
     await page.waitForSelector('.intro');
     await page.keyboard.press('Shift');

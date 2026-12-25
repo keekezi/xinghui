@@ -58,7 +58,7 @@ export function makeAdmin({ D, HttpError, credits, orders, validators, hashPassw
       else { where.push('plan = ? AND plan_period_end > ?'); args.push(plan, now()); }
     }
     const role = q.get('role');
-    if (role) { if (!['user', 'admin'].includes(role)) throw bad('bad_param', 'role 只能是 user / admin'); where.push('role = ?'); args.push(role); }
+    if (role) { if (!['user', 'staff', 'admin'].includes(role)) throw bad('bad_param', 'role 只能是 user / staff / admin'); where.push('role = ?'); args.push(role); }
     const dis = q.get('disabled');
     if (dis !== null && dis !== '') {
       const v = { 1: 1, true: 1, 0: 0, false: 0 }[dis];
@@ -110,7 +110,7 @@ export function makeAdmin({ D, HttpError, credits, orders, validators, hashPassw
       if (b.disabled) kill = true;
     }
     if (b.role !== undefined) {
-      if (b.role !== 'user' && b.role !== 'admin') throw bad('bad_param', "role 只能是 'user' 或 'admin'");
+      if (!['user', 'staff', 'admin'].includes(b.role)) throw bad('bad_param', "role 只能是 'user'、'staff' 或 'admin'");
       if (self && b.role !== 'admin') throw new HttpError(409, 'cannot_modify_self', '不能取消自己的管理员身份');
       sets.push('role = ?'); args.push(b.role);
     }

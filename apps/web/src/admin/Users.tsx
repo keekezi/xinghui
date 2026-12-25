@@ -10,7 +10,7 @@ import { UserDrawer } from './UserDrawer';
 import { Badge, EmptyRow, ErrorBox, Loading, Pick, PlanBadge, SearchInput, useDebounced } from './ui';
 
 const PLAN_OPTS = [{ id: '', label: '全部档位' }, { id: 'free', label: '免费' }, { id: 'lite', label: '轻享' }, { id: 'pro', label: '专业' }, { id: 'studio', label: '影楼' }] as const;
-const ROLE_OPTS = [{ id: '', label: '全部角色' }, { id: 'user', label: '用户' }, { id: 'admin', label: '管理员' }] as const;
+const ROLE_OPTS = [{ id: '', label: '全部角色' }, { id: 'user', label: '用户' }, { id: 'staff', label: '员工' }, { id: 'admin', label: '管理员' }] as const;
 const STATE_OPTS = [{ id: '', label: '全部状态' }, { id: '0', label: '正常' }, { id: '1', label: '已禁用' }] as const;
 
 export function Users({ myId }: { myId: number }) {
@@ -82,7 +82,7 @@ export function Users({ myId }: { myId: number }) {
                           <small>{u.nickname !== u.username ? u.nickname : ''}{u.email ? `${u.nickname !== u.username ? ' · ' : ''}${u.email}` : ''}</small>
                         </span>
                       </td>
-                      <td data-label="角色">{u.role === 'admin' ? <Badge tone="accent">{ROLE_NAME.admin}</Badge> : <span className="adm-muted">{ROLE_NAME.user}</span>}</td>
+                      <td data-label="角色">{u.role === 'admin' ? <Badge tone="accent">{ROLE_NAME.admin}</Badge> : u.role === 'staff' ? <Badge tone="ok">{ROLE_NAME.staff}</Badge> : <span className="adm-muted">{ROLE_NAME.user}</span>}</td>
                       <td data-label="档位"><PlanBadge plan={u.plan.id} /></td>
                       <td data-label="到期" className={left !== null && left <= 3 ? 'is-warn' : ''}>{u.plan.periodEnd ? <>{dateText(u.plan.periodEnd)}<small className="adm-muted">{left !== null && left >= 0 ? ` 剩 ${left} 天` : ' 已到期'}</small></> : <span className="adm-muted">—</span>}</td>
                       <td data-label="余额" className="is-num num">{int(u.credits.total)}</td>

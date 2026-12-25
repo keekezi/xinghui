@@ -312,14 +312,6 @@ const clearDevTimers = () => {
 // 不登记到 devTimers：被清掉的话等待的一方永远醒不来（照片也就关不掉）；过期与否由任务号判断
 export const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
-/** 示意显影（只给手绘示例用）：依次走过四个步骤，然后成片淡入 */
-function developDemo() {
-  clearDevTimers();
-  set({ phase: 'developing', devStep: 0, panel: null, comparing: false, split: false, zoomed: false, past: [] });
-  devTimers = DEV_STEPS.map((_, i) => window.setTimeout(() => set({ devStep: i }), i * 520));
-  devTimers.push(window.setTimeout(() => set({ phase: 'ready' }), DEV_STEPS.length * 520 + 200));
-}
-
 // 每次切换照片都领一个新任务号；异步步骤回来时任务号不是最新的就丢弃结果（连续快速换照片不会串台）
 let task = 0;
 
@@ -887,7 +879,7 @@ async function activate(id: number, keepPanel = false) {
       return;
     }
     // 引擎不可用：说清楚原因（按错误类别，不猜报错文字）。
-    // 真实照片不再走示意显影（假调色会让人误以为修好了），看片台显示原片，由模型修图接手；手绘示例仍在 loadSample 里走示意效果
+    // 引擎不可用时不再走示意显影（假调色会让人误以为修好了），看片台显示原片，由模型修图接手
     const note = fallbackReason(e);
     const code = reasonCode(e);
     console.warn('[星绘] 修图引擎不可用：', e);
@@ -1035,36 +1027,6 @@ export function addFiles(list: readonly File[]) {
   else if (before && items.length > 1) toast(`加入了 ${items.length} 张`);
   void activate(items[0]!.id);
   void pumpThumbs();
-}
-
-/**
- * 「用示例看看」：内置示例照片（开发阶段用的是用户本人同意提供的自拍，以后会换）走真引擎，文件名显示「示例人像」。
- *   单文件预览（scripts/build-preview.cjs）把照片内联成 data URL 放在 window.__XH_SAMPLE__；构建时没有示例照片则为 null。
- *   vite 下没有这个变量，取 /samples/sample.jpg（apps/web/public/samples/）。
- * 取不到（或不是图片）时退回手绘占位图（只有示意效果）。
- */
-export function loadSample() {
-  const injected = (window as unknown as { __XH_SAMPLE__?: string | null }).__XH_SAMPLE__;
-  const src = typeof injected === 'string' && injected ? injected : injected === undefined ? '/samples/sample.jpg' : null;
-  const demo = () => {
-    // 手绘占位图：只有示意效果
-    task++;
-    resetBatch();
-    developDemo();
-  };
-  if (!src) return demo();
-  const my = ++task;
-  fetch(src)
-    .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
-    .then((b) => {
-      if (my !== task) return;
-      if (!b.type.startsWith('image/') && !src.startsWith('data:image/')) return demo();
-      resetBatch();
-      addFiles([new File([b], '示例人像', { type: b.type.startsWith('image/') ? b.type : 'image/jpeg' })]);
-    })
-    .catch(() => {
-      if (my === task) demo();
-    });
 }
 
 /** 兼容单张的入口 */

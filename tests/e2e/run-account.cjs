@@ -20,6 +20,7 @@ const { randomBytes } = require('node:crypto');
 const { extname, join, normalize } = require('node:path');
 const zlib = require('node:zlib');
 const { chromium } = require('playwright');
+const { sampleDataUrl } = require('./lib/sample.cjs');
 
 const root = join(__dirname, '../..');
 const shots = join(root, 'docs/验收/20261116-账号与积分/截图');
@@ -55,9 +56,9 @@ function png(w, h) {
 
 // ———— 假服务端的数据 ————
 const PLANS = [
-  { id: 'free', name: '免费', credits: 0, price: { CNY: 0, JPY: 0 }, perks: ['注册一次性送 100 积分（90 天有效）', '同时出图 1 张', '资产只存本机'], limits: { concurrency: 1, batchMax: 10 } },
-  { id: 'lite', name: '轻享 Lite', credits: 600, price: { CNY: 4900, JPY: 980 }, perks: ['每月 600 积分（约 60 张）', '同时出图 2 张'], limits: { concurrency: 2, batchMax: 20 } },
-  { id: 'pro', name: '专业 Pro', credits: 2000, price: { CNY: 12900, JPY: 2480 }, perks: ['每月 2,000 积分（约 200 张）', '同时出图 3 张', '批量单次 50 张'], limits: { concurrency: 3, batchMax: 50 } },
+  { id: 'free', name: '免费', credits: 0, price: { CNY: 0, JPY: 0 }, perks: ['注册一次性送 100 积分（90 天有效）', '同时出图 4 张', '资产只存本机'], limits: { concurrency: 4, batchMax: 10 } },
+  { id: 'lite', name: '轻享 Lite', credits: 600, price: { CNY: 4900, JPY: 980 }, perks: ['每月 600 积分（约 60 张）', '同时出图 4 张'], limits: { concurrency: 4, batchMax: 20 } },
+  { id: 'pro', name: '专业 Pro', credits: 2000, price: { CNY: 12900, JPY: 2480 }, perks: ['每月 2,000 积分（约 200 张）', '同时出图 4 张', '批量单次 50 张'], limits: { concurrency: 4, batchMax: 50 } },
   { id: 'studio', name: '影楼 Studio', credits: 6000, price: { CNY: 29900, JPY: 5980 }, perks: ['每月 6,000 积分（约 600 张）', '同时出图 4 张', '批量单次 200 张', '优先排队（预留）'], limits: { concurrency: 4, batchMax: 200 } },
 ];
 const PACKS = [
@@ -263,6 +264,7 @@ async function skipIntro(page) {
   await page.waitForSelector('.intro', { state: 'detached', timeout: 15000 }).catch(() => {});
 }
 async function open(page, base, q) {
+  await page.addInitScript((u) => { window.__XH_SAMPLE__ = u; }, sampleDataUrl);
   await page.goto(`${base}/?${q}`);
   await skipIntro(page);
   await page.waitForFunction(() => !!document.querySelector('header.top'));
@@ -276,7 +278,7 @@ async function writePrompt(page, text = '一只陶瓷马克杯放在木质桌面
 }
 async function dropSample(page) {
   return page.evaluate(async () => {
-    const b = await (await fetch('/samples/sample.jpg')).blob();
+    const b = await (await fetch(window.__XH_SAMPLE__)).blob();
     const dt = new DataTransfer();
     dt.items.add(new File([b], '客片01.jpg', { type: 'image/jpeg' }));
     document.querySelector('.stage').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));

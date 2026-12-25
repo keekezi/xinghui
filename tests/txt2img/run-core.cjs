@@ -391,7 +391,7 @@ function assetOf(over = {}) {
     check(eq(state.t2i.get().prefs, prefs.DEFAULT_PREFS), '设置的 JSON 坏了：整体用默认值');
     const lib = state.t2i.get().lib;
     check(eq(lib.fav, ['a', 'b']) && eq(lib.recent, []) && lib.varHistory.product.length === 5 && eq(lib.myModifiers, [{ label: '柔光', text: '柔光' }]), '库偏好逐字段校验：去重、去掉类型不对的、历史最多 5 条');
-    check(eq(prefs.DEFAULT_PREFS.exportOptions, { format: 'png', quality: 0.92, size: { kind: 'asset' }, embedMeta: true, aiBadge: false, manifest: true, pattern: '{项目}_{标题}_{日期}_{序号}' }) && prefs.DEFAULT_PREFS.concurrency === 3 && prefs.DEFAULT_PREFS.avgMs === 35000 && prefs.DEFAULT_PREFS.grid === 'm', '默认设置与方案 3.3 一致');
+    check(eq(prefs.DEFAULT_PREFS.exportOptions, { format: 'png', quality: 0.92, size: { kind: 'asset' }, embedMeta: true, aiBadge: false, manifest: true, pattern: '{项目}_{标题}_{日期}_{序号}' }) && prefs.DEFAULT_PREFS.concurrency === 4 && prefs.DEFAULT_PREFS.avgMs === 35000 && prefs.DEFAULT_PREFS.grid === 'm', '默认设置与方案 3.3 一致');
     check(prefs.EMPTY_DRAFT.presetId === '1:1' && prefs.EMPTY_DRAFT.tier === '1k' && prefs.EMPTY_DRAFT.count === 1, '默认草稿与方案一致');
     const p = prefs.sanePrefs({ concurrency: 99, grid: 'xl', avgMs: -5, exportOptions: { format: 'webp', quality: 5, size: { kind: 'px', width: 800, height: 800 }, pattern: '  ' }, notify: 'yes' });
     check(p.concurrency === 4 && p.grid === 'm' && p.avgMs === 3000 && p.exportOptions.format === 'png' && p.exportOptions.quality === 1 && eq(p.exportOptions.size, { kind: 'px', width: 800, height: 800 }) && p.exportOptions.pattern === prefs.DEFAULT_PREFS.exportOptions.pattern && p.notify === false, 'sanePrefs：越界的夹回范围，不认识的换默认');

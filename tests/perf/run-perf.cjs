@@ -21,9 +21,10 @@ const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs'
 const { join } = require('node:path');
 const { build } = require('esbuild');
 const { chromium } = require('playwright');
+const { loadSample, sampleDataUrl } = require('../e2e/lib/sample.cjs');
 
 const root = join(__dirname, '../..');
-const sample = join(root, 'apps/web/public/samples/sample.jpg');
+const sample = join(root, 'tests/fixtures/sample.jpg');
 const outDir = join(root, 'tmp/perf');
 const baseSrc = join(outDir, '基线源码/packages/engine/src/index.ts');
 const baseApp = join(outDir, '基线-本地预览.html');
@@ -273,7 +274,7 @@ async function appFirstImage(browser, file, { query = '', waitWarm = true, old =
   const m0 = await mainThread(cdp);
   const lt0 = await page.evaluate(() => window.__lt.length);
   const tClick = await page.evaluate(() => performance.now());
-  await page.getByRole('button', { name: '用示例看看' }).click();
+  await loadSample(page);
   const firstAt = await (await page.waitForFunction(FIRST_FRAME, null, { timeout: 180000, polling: 'raf' }).then(() => page.evaluate(() => performance.now()))) - tClick;
   await page.waitForSelector('.app.is-ready', { timeout: 180000 });
   const readyAt = (await page.evaluate(() => performance.now())) - tClick;

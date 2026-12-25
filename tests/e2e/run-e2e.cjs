@@ -17,18 +17,17 @@
 // 自动分档、?tier=low 的流程见 tests/perf/run-perf.cjs。
 // 软件渲染（SwiftShader）下 backdrop-filter 会让合成器积压、截图极慢：测试里关掉它，原因见 tests/e2e/lib/soft-gpu.cjs
 const { launchSoftGpu } = require('./lib/soft-gpu.cjs');
+const { loadSample, sampleDataUrl, samplePath } = require('./lib/sample.cjs');
 const { execFileSync } = require('node:child_process');
 const { existsSync, mkdirSync, readFileSync, rmSync } = require('node:fs');
 const { join } = require('node:path');
 const { chromium } = require('playwright');
 
 const root = join(__dirname, '../..');
-const sample = join(root, 'tmp/样片.jpg');
+const sample = samplePath;
 const outDir = join(root, 'tmp/e2e');
 const localHtml = join(root, 'dist-preview/星绘本地预览.html');
 const draftHtml = join(root, 'dist-preview/星绘设计稿.html');
-const noSampleHtml = join(root, 'dist-preview/星绘设计稿-无示例.html');
-const fragmentHtml = join(root, 'dist-preview/fragment.html');
 
 let failures = 0;
 function check(ok, what, detail = '') {
@@ -36,13 +35,8 @@ function check(ok, what, detail = '') {
   if (!ok) failures++;
 }
 
-/** withSample：true 用 XH_SAMPLE=测试样片（本地预览）；'none' 不带示例照片；false 默认（内置示例照片） */
-function buildPreview(withSample) {
-  const env = { ...process.env };
-  if (withSample === true) env.XH_SAMPLE = sample;
-  else if (withSample === 'none') env.XH_SAMPLE = 'none';
-  else delete env.XH_SAMPLE;
-  execFileSync(process.execPath, [join(root, 'scripts/build-preview.cjs')], { env, stdio: 'inherit' });
+function buildPreview() {
+  execFileSync(process.execPath, [join(root, 'scripts/build-preview.cjs')], { env: { ...process.env }, stdio: 'inherit' });
 }
 
 /** JPEG：返回 [宽, 高]（读 SOF 段） */
@@ -164,9 +158,7 @@ async function waitAfterChange(page, prev) {
   const shot = (name) => join(outDir, name);
 
   console.log('构建本地预览（含示例照片）…');
-  buildPreview(true);
-  const localHtmlText = readFileSync(localHtml, 'utf8');
-  check(localHtmlText.includes('window.__XH_SAMPLE__="data:image/jpeg;base64,'), '本地预览注入了示例照片');
+  buildPreview();
 
   const browser = await launchSoftGpu(chromium, LAUNCH);
   const errors = [];
@@ -179,9 +171,9 @@ async function waitAfterChange(page, prev) {
     await open(page, localHtml);
     await skipIntro(page);
 
-    console.log('\n[1] 用示例看看 → 引擎就绪');
+    console.log('\n[1] 选择照片 → 引擎就绪');
     const t0 = Date.now();
-    await page.getByRole('button', { name: '用示例看看' }).click();
+    await loadSample(page);
     // 显影态：状态行报告真实进度（第一步在会话开始计算前就画出来）
     // （会话创建时主线程被占住，状态停在当时那一步；在显影态里读到任何一步都算）
     const devStatus = await (await page.waitForFunction(() => {
@@ -370,8 +362,8 @@ async function waitAfterChange(page, prev) {
 
     console.log('\n[8] 显影中途换照片（带 EXIF 方向）→ 换回示例');
     // 侧放的样片：像素逆时针转 90°，EXIF 方向 6（显示时顺时针转回来）。只在内存里，不写盘。
-    const rotatedB64 = await page.evaluate(async () => {
-      const b = await (await fetch(window.__XH_SAMPLE__)).blob();
+    const rotatedB64 = await page.evaluate(async (url) => {
+      const b = await (await fetch(url)).blob();
       const bm = await createImageBitmap(b);
       const c = document.createElement('canvas');
       c.width = bm.height; c.height = bm.width;
@@ -381,13 +373,13 @@ async function waitAfterChange(page, prev) {
       const u8 = new Uint8Array(await out.arrayBuffer());
       let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
       return btoa(s);
-    });
+    }, sampleDataUrl);
     const rotated = withOrientation(Buffer.from(rotatedB64, 'base64'), 6);
     await page.locator('.file').click(); // 回到空状态
     await page.waitForSelector('.empty');
     check(await page.evaluate(() => __xh.report === null), '回到空状态时释放了会话');
-    // 点示例；显影刚开始（第一步刚画出来、会话还在等第一帧）时立刻拖入另一张
-    await page.getByRole('button', { name: '用示例看看' }).click();
+    // 选示例；显影刚开始（第一步刚画出来、会话还在等第一帧）时立刻拖入另一张
+    await loadSample(page);
     const raced = await page.evaluate(async (b64) => {
       const bin = atob(b64), u8 = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
@@ -410,7 +402,7 @@ async function waitAfterChange(page, prev) {
     await page.screenshot({ path: shot('10-换照片-EXIF方向.png') });
     await page.locator('.file').click();
     await page.waitForSelector('.empty');
-    await page.getByRole('button', { name: '用示例看看' }).click();
+    await loadSample(page);
     await waitEngineReady(page, '示例人像');
     await page.waitForTimeout(1500);
     const back = await page.evaluate(() => __xh.report);
@@ -435,7 +427,7 @@ async function waitAfterChange(page, prev) {
     });
     await open(p2, localHtml);
     await skipIntro(p2);
-    await p2.getByRole('button', { name: '用示例看看' }).click();
+    await loadSample(p2);
     // 设备级原因（没有图形加速）只由引导卡和修图方式开关讲，不再另弹一条内容相同的提示条（模拟用户验收 P2-2）
     await p2.waitForSelector('.app.is-ready', { timeout: 60000 });
     const fbToast = await p2.locator('.toast').innerText().catch(() => '');
@@ -462,14 +454,9 @@ async function waitAfterChange(page, prev) {
     await browser.close().catch(() => {});
   }
 
-  // ================= 设计稿：默认内置示例照片走真引擎；不带示例照片时手绘示例 =================
-  console.log('\n[10] 设计稿（默认构建，内置示例照片）');
-  buildPreview(false);
-  const draftText = readFileSync(draftHtml, 'utf8');
-  check(draftText.includes('window.__XH_SAMPLE__="data:image/jpeg;base64,'), '设计稿内置了示例照片（apps/web/public/samples/sample.jpg）');
-  check(readFileSync(fragmentHtml, 'utf8').includes('window.__XH_SAMPLE__="data:image/jpeg;base64,'), 'fragment.html 同样带示例照片');
-  buildPreview('none');
-  check(readFileSync(noSampleHtml, 'utf8').includes('window.__XH_SAMPLE__=null;'), 'XH_SAMPLE=none 时不带示例照片（注入 null）');
+  // ================= 设计稿：选择照片后走真引擎 =================
+  console.log('\n[10] 设计稿（选择照片后走真引擎）');
+  buildPreview();
   const browser2 = await launchSoftGpu(chromium, LAUNCH);
   try {
     const page = await browser2.newPage({ viewport: { width: 1440, height: 900 } });
@@ -477,30 +464,15 @@ async function waitAfterChange(page, prev) {
     await page.addInitScript(PAGE_HELPERS);
     await open(page, draftHtml, '');
     await skipIntro(page);
-    await page.getByRole('button', { name: '用示例看看' }).click();
+    await loadSample(page);
     await waitEngineReady(page, '示例人像');
     const real = await page.evaluate(() => ({ note: document.querySelector('.demo-note')?.textContent ?? null, canvas: !!document.querySelector('canvas[data-layer="after"]'), q: __xh.quality, tier: __xh.tier.tier, size: __xh.size }));
-    check(!real.note && real.canvas && real.q === 'full', '设计稿「用示例看看」：内置示例照片走真引擎（自动分档）', JSON.stringify(real));
+    check(!real.note && real.canvas && real.q === 'full', '设计稿：选择照片后走真引擎（自动分档）', JSON.stringify(real));
     await page.waitForTimeout(1200);
-    await page.screenshot({ path: shot('13-设计稿-内置示例照片.png') });
-
-    console.log('\n[11] 不带示例照片的设计稿：手绘示例');
-    const p3 = await browser2.newPage({ viewport: { width: 1440, height: 900 } });
-    watchErrors(p3, errors);
-    await open(p3, noSampleHtml, '');
-    await skipIntro(p3);
-    await p3.getByRole('button', { name: '用示例看看' }).click();
-    await p3.waitForSelector('.app.is-ready', { timeout: 20000 });
-    await p3.waitForTimeout(1200);
-    const demo = await p3.evaluate(() => ({ note: document.querySelector('.demo-note')?.textContent, svg: !!document.querySelector('.frame svg'), canvas: !!document.querySelector('canvas[data-layer]') }));
-    check(demo.note === '示例为手绘占位图 · 不是真实照片' && demo.svg && !demo.canvas, '手绘示例流程照常', JSON.stringify(demo));
-    await p3.screenshot({ path: shot('14-设计稿-手绘示例.png') });
-    await p3.getByRole('button', { name: '修图单' }).click();
-    check((await p3.locator('.sheet').innerText()).includes('这是示例内容'), '手绘示例的修图单保持示例内容');
+    await page.screenshot({ path: shot('13-设计稿-选择照片.png') });
   } finally {
     await browser2.close().catch(() => {});
   }
-  // 恢复默认的设计稿（上面已经构建过，这里不再重复）
 
   check(errors.length === 0, '全程 console 无 error', errors.join('\n    '));
   console.log(`\n${failures ? `失败 ${failures} 项` : '全部通过'}。截图在 tmp/e2e/`);

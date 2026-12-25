@@ -6,7 +6,7 @@ import { openSettings, setView, toggleTheme } from '../shell';
 import { faceZoom } from '../mretouch/ModelStage';
 import { review } from '../mretouch/ReviewBar';
 import { enterRefine, mr, setMode } from '../mretouch/store';
-import { applyToAll, backToEmpty, closePanel, toast, loadSample, openExport, openPanel, pickFile, removeCurrent, replayIntro, resetAll, setLook, stepPhoto, store, toggleAi, toggleSplit, toggleZoom, undo } from '../state';
+import { applyToAll, backToEmpty, closePanel, toast, openExport, openPanel, pickFile, removeCurrent, replayIntro, resetAll, setLook, stepPhoto, store, toggleAi, toggleSplit, toggleZoom, undo } from '../state';
 
 /**
  * needsPhoto：照片就绪才出现；needsBatch：两张及以上才出现；needsFiles：已经有用户照片（不是手绘示例）才出现；needsAi：服务端可用才出现；
@@ -37,7 +37,6 @@ const COMMANDS: Cmd[] = [
   { id: 'remove', name: '移除这一张', group: '这一批', key: 'Del', needsBatch: true, run: removeCurrent },
   { id: 'append', name: '追加照片', group: '这一批', needsFiles: true, run: pickFile },
   { id: 'open', name: '选择照片', group: '照片 · 可多选', run: pickFile },
-  { id: 'sample', name: '打开示例', group: '照片', run: loadSample },
   { id: 'close', name: '换一张照片', group: '照片', needsPhoto: true, run: backToEmpty },
   { id: 'refine', name: '模型精修', group: '照片 · 切到模型修图，档次精修，以本机成片为底', needsFiles: true, run: enterRefine },
   { id: 'create', name: '文生图工作台', group: '工作台 · 用提示词出商业配图', run: () => setView('create') },

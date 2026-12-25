@@ -58,7 +58,7 @@ function Overview(): ReactNode {
         <span className="acc-hero-avatar" aria-hidden="true">{initialOf(me.nickname || me.username)}</span>
         <div className="acc-hero-who">
           <h2>{me.nickname || me.username}</h2>
-          <p>@{me.username}{me.email ? ` · ${me.email}` : ''}{me.role === 'admin' ? ' · 管理员' : ''}</p>
+          <p>@{me.username}{me.email ? ` · ${me.email}` : ''}{me.role === 'admin' ? ' · 管理员' : me.role === 'staff' ? ' · 员工' : ''}</p>
         </div>
         <div className="acc-hero-plan">
           <span className={`acc-plan-badge is-${me.plan.id}`}>{planName(me.plan.id)}</span>

@@ -7,13 +7,14 @@
 // 需要 apps/web/public/samples/sample.jpg。截图与导出文件写到 tmp/export/。
 // 软件渲染（SwiftShader）下 backdrop-filter 会让合成器积压、截图极慢：测试里关掉它，原因见 tests/e2e/lib/soft-gpu.cjs
 const { launchSoftGpu } = require('./lib/soft-gpu.cjs');
+const { sampleDataUrl } = require('./lib/sample.cjs');
 const { execFileSync } = require('node:child_process');
 const { existsSync, mkdirSync, rmSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { chromium } = require('playwright');
 
 const root = join(__dirname, '../..');
-const sample = join(root, 'apps/web/public/samples/sample.jpg');
+const sample = join(root, 'tests/fixtures/sample.jpg');
 const outDir = join(root, 'tmp/export');
 const html = join(root, 'dist-preview/星绘本地预览.html');
 const ORIGIN = 'http://export.local';
@@ -68,6 +69,7 @@ async function openWithBig(browser, inits = []) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   for (const s of [HELPERS, KEEP_BLOBS, ...inits]) await page.addInitScript(s);
+  await page.addInitScript((u) => { window.__XH_SAMPLE__ = u; }, sampleDataUrl);
   await page.route(`${ORIGIN}/**`, (r) => r.fulfill({ path: html, contentType: 'text/html; charset=utf-8' }));
   await page.goto(`${ORIGIN}/?tier=high`);
   await page.waitForSelector('.intro');

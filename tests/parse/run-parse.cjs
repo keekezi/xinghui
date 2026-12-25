@@ -13,7 +13,7 @@ const { build } = require('esbuild');
 const { chromium } = require('playwright');
 
 const root = join(__dirname, '../..');
-const sample = join(root, 'tmp/样片.jpg');
+const sample = join(root, 'tests/fixtures/sample.jpg');
 const outDir = join(root, 'tmp/检查');
 
 (async () => {

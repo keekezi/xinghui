@@ -10,7 +10,7 @@ export interface Me {
   username: string;
   nickname: string;
   email: string | null;
-  role: 'user' | 'admin';
+  role: 'user' | 'staff' | 'admin';
   currency: Currency;
   mustChangePassword: boolean;
   plan: { id: PlanId; periodEnd: number | null; next: string | null };
